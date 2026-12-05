@@ -18,7 +18,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &394359612579463239
 Transform:
   m_ObjectHideFlags: 0
@@ -140,8 +140,8 @@ Transform:
   m_GameObject: {fileID: 431693663523073159}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 15.5, z: -250}
-  m_LocalScale: {x: 10, y: 25, z: 10}
+  m_LocalPosition: {x: 0, y: 13, z: -250}
+  m_LocalScale: {x: 10, y: 20, z: 10}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8134243822888542205}
@@ -242,7 +242,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &8533422268531876227
 Transform:
   m_ObjectHideFlags: 0
@@ -354,7 +354,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &4669432530420624195
 Transform:
   m_ObjectHideFlags: 0
@@ -476,8 +476,8 @@ Transform:
   m_GameObject: {fileID: 2686548593211587855}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 15.5, z: 250}
-  m_LocalScale: {x: 10, y: 25, z: 10}
+  m_LocalPosition: {x: 0, y: 13, z: 250}
+  m_LocalScale: {x: 10, y: 20, z: 10}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8134243822888542205}
@@ -706,8 +706,6 @@ Transform:
   - {fileID: 6732562945133958674}
   - {fileID: 8533422268531876227}
   - {fileID: 4669432530420624195}
-  - {fileID: 7673875714455588896}
-  - {fileID: 352540987656337301}
   - {fileID: 394359612579463239}
   - {fileID: 3505369069624175069}
   - {fileID: 3230120313381518793}
@@ -717,6 +715,8 @@ Transform:
   - {fileID: 303538137181846776}
   - {fileID: 3957652124094525327}
   - {fileID: 1581105600777229103}
+  - {fileID: 7673875714455588896}
+  - {fileID: 352540987656337301}
   - {fileID: 4278298752706738035}
   - {fileID: 9182724956910149712}
   - {fileID: 5753643360829638188}
@@ -741,7 +741,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1282800594214114487
 Transform:
   m_ObjectHideFlags: 0
@@ -853,7 +853,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &3230120313381518793
 Transform:
   m_ObjectHideFlags: 0
@@ -965,7 +965,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &6732562945133958674
 Transform:
   m_ObjectHideFlags: 0
@@ -1077,7 +1077,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &3505369069624175069
 Transform:
   m_ObjectHideFlags: 0
@@ -1239,6 +1239,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Fixed Roof
       objectReference: {fileID: 0}
+    - target: {fileID: 6043618784531866120, guid: 41abe412e24df4fe0a74094395fd5cdd, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1290,6 +1294,10 @@ PrefabInstance:
     - target: {fileID: 1441455913459017188, guid: defc3715dc8bf40f4bde8e42843d89ad, type: 3}
       propertyPath: m_Name
       value: Fixed Triangular Ramp
+      objectReference: {fileID: 0}
+    - target: {fileID: 1441455913459017188, guid: defc3715dc8bf40f4bde8e42843d89ad, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2805608869488492327, guid: defc3715dc8bf40f4bde8e42843d89ad, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -1368,6 +1376,10 @@ PrefabInstance:
     - target: {fileID: 1441455913459017188, guid: defc3715dc8bf40f4bde8e42843d89ad, type: 3}
       propertyPath: m_Name
       value: Fixed Triangular Ramp (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 1441455913459017188, guid: defc3715dc8bf40f4bde8e42843d89ad, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2805608869488492327, guid: defc3715dc8bf40f4bde8e42843d89ad, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -1449,7 +1461,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 264307167573145713, guid: 62c323a076d9a4f7fbc12f48e67a86a6, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 264307167573145713, guid: 62c323a076d9a4f7fbc12f48e67a86a6, type: 3}
       propertyPath: m_LocalPosition.z
@@ -1508,6 +1520,10 @@ PrefabInstance:
     - target: {fileID: 130448107018590918, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
       propertyPath: m_Name
       value: Stairs (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 130448107018590918, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4735203125402526212, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1571,6 +1587,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Stairs
       objectReference: {fileID: 0}
+    - target: {fileID: 130448107018590918, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4735203125402526212, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -1632,6 +1652,10 @@ PrefabInstance:
     - target: {fileID: 130448107018590918, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
       propertyPath: m_Name
       value: Stairs (2)
+      objectReference: {fileID: 0}
+    - target: {fileID: 130448107018590918, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4735203125402526212, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1697,7 +1721,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 264307167573145713, guid: 62c323a076d9a4f7fbc12f48e67a86a6, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 264307167573145713, guid: 62c323a076d9a4f7fbc12f48e67a86a6, type: 3}
       propertyPath: m_LocalPosition.z
@@ -1756,6 +1780,10 @@ PrefabInstance:
     - target: {fileID: 130448107018590918, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
       propertyPath: m_Name
       value: Stairs (3)
+      objectReference: {fileID: 0}
+    - target: {fileID: 130448107018590918, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4735203125402526212, guid: 68b980eca2e1841379560f63cb9d7b31, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1874,6 +1902,10 @@ PrefabInstance:
     - target: {fileID: 6043618784531866120, guid: 41abe412e24df4fe0a74094395fd5cdd, type: 3}
       propertyPath: m_Name
       value: Fixed Roof (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 6043618784531866120, guid: 41abe412e24df4fe0a74094395fd5cdd, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -176,8 +176,9 @@ public class Level2Intro : MonoBehaviour
         lyricsDisplay.text = "";
         canvas.SetActive(false);
 
-        if (nextSceneIndex >= 0)
+        if (nextSceneIndex >= 0) {
             SceneManager.LoadScene(nextSceneIndex);
+        }
 
         doLyricsCoroutine = null;
     }
