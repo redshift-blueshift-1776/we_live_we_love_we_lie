@@ -50,6 +50,9 @@ public class AchievementsListUI : MonoBehaviour
         AddHeader("Open Exploration");
         AddAchievement("Find 10 Collectibles", "", U.openExplorationCollect10Collectibles);
         AddAchievement("Find 20 Collectibles", "", U.openExplorationCollect20Collectibles);
+        AddAchievement("Find 30 Collectibles", "", U.openExplorationCollect20Collectibles);
+        AddAchievement("Find 40 Collectibles", "", U.openExplorationCollect20Collectibles);
+        AddAchievement("Find 50 Collectibles", "", U.openExplorationCollect20Collectibles);
         for (int i = 0; i < U.numOpenExplorationLevels; i++)
         {
             AddAchievement(

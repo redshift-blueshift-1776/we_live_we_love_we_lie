@@ -69,6 +69,12 @@ public class MobileSuperCheat : MonoBehaviour
             { 6, 0 }, // Level 5 superhard
             { 26, 0 }, // Level 8 hard
         };
+        GameObject universalManagerObject = GameObject.Find("Universal_Manager");
+        if (universalManagerObject != null)
+        {
+            Universal_Manager um = universalManagerObject.GetComponent<Universal_Manager>();
+            um.justBeatLevel8 = true;
+        }
         canvas = GetComponentInChildren<Canvas>();
 
         skipText.text = "Mobile Super Cheat activated.\n\nDue to budget cuts, this level has been replaced by a highly realistic simulation of success.\n\nLevel complete.";
@@ -89,6 +95,7 @@ public class MobileSuperCheat : MonoBehaviour
         Debug.Log("At scene: " + currentScene + ", Going to scene: " + skipScenes[currentScene]);
         canvas.gameObject.SetActive(true);
         skipTextBackground.gameObject.SetActive(true);
+
         yield return new WaitForSecondsRealtime(autoSkipDuration);
         Debug.Log("Going to scene: " + skipScenes[currentScene]);
         skipTextBackground.gameObject.SetActive(false);

@@ -75,6 +75,9 @@ public class Universal_Manager : MonoBehaviour
     public int numCollectiblesCollected;
     public bool openExplorationCollect10Collectibles;
     public bool openExplorationCollect20Collectibles;
+    public bool openExplorationCollect30Collectibles;
+    public bool openExplorationCollect40Collectibles;
+    public bool openExplorationCollect50Collectibles;
     public bool[] openExplorationBallChallenges;
 
     [Header("Camera Effects")]
@@ -419,6 +422,21 @@ public class Universal_Manager : MonoBehaviour
                 openExplorationCollect20Collectibles = true;
             } else {
                 openExplorationCollect20Collectibles = false;
+            }
+            if (numCollectiblesCollected >= 30) {
+                openExplorationCollect30Collectibles = true;
+            } else {
+                openExplorationCollect30Collectibles = false;
+            }
+            if (numCollectiblesCollected >= 40) {
+                openExplorationCollect40Collectibles = true;
+            } else {
+                openExplorationCollect40Collectibles = false;
+            }
+            if (numCollectiblesCollected >= 50) {
+                openExplorationCollect50Collectibles = true;
+            } else {
+                openExplorationCollect50Collectibles = false;
             }
 
             for (int i = 0; i < numOpenExplorationLevels; i++) {
