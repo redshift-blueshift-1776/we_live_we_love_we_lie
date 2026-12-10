@@ -30,6 +30,8 @@ public class CutsceneManager : MonoBehaviour
     [SerializeField] public GameObject betrayedAudio;
 
     private Action onComplete;
+    private bool cutsceneActive;
+    private Coroutine cutsceneCoroutine;
 
     void Start() {
         gm = gameManager.GetComponent<FirstWeLiveWeLoveWeLie>();
@@ -55,11 +57,13 @@ public class CutsceneManager : MonoBehaviour
             briefcase.transform.localRotation = Quaternion.Euler(0, 225, 0);
         }
         
+        cutsceneActive = true;
+
         // For now, auto-complete after 2 seconds
         if (type == CutsceneType.HumanSteal) {
-            StartCoroutine(RevealWhatWeChose());
+            cutsceneCoroutine = StartCoroutine(RevealWhatWeChose());
         } else {
-            StartCoroutine(OpenBriefcase(2f));
+            cutsceneCoroutine = StartCoroutine(OpenBriefcase(2f));
         }
         // StartCoroutine(AutoEnd(2f));
     }
@@ -139,7 +143,7 @@ public class CutsceneManager : MonoBehaviour
             blackScreen.SetActive(false);
             quoteText.text = "";
         }
-        StartCoroutine(OpenBriefcase(5f));
+        cutsceneCoroutine = StartCoroutine(OpenBriefcase(5f));
         yield return null;
     }
 
@@ -173,16 +177,33 @@ public class CutsceneManager : MonoBehaviour
 
     void Skip()
     {
-        Debug.Log("Cutscene skipped.");
         gm.SkipToEnd();
+        // Debug.Log("Cutscene skipped.");
+        // if (cutsceneCoroutine != null)
+        // {
+        //     StopCoroutine(cutsceneCoroutine);
+        //     cutsceneCoroutine = null;
+        // }
+        // EndCutscene();
     }
 
     void EndCutscene()
     {
+        if (!cutsceneActive)
+        {
+            return;
+        }
+        cutsceneActive = false;
+        cutsceneCoroutine = null;
         briefcasePivot.transform.localRotation = Quaternion.Euler(0, 0, 0);
         cutsceneCanvas.SetActive(false);
         cutsceneCamera.SetActive(false);
         mainCamera.SetActive(true);
+        skipButton.onClick.RemoveAllListeners();
+        if (gm != null)
+        {
+            skipButton.onClick.AddListener(gm.SkipToEnd);
+        }
         onComplete?.Invoke();
     }
 }

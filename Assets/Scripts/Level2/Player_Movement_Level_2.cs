@@ -252,7 +252,13 @@ public class Player_Movement_Level_2 : MonoBehaviour
                 y = velocity.y * Time.deltaTime // Apply gravity
             };
 
-            controller.Move(move);
+            float verticalDistance = move.magnitude;
+            int verticalSteps = Mathf.Max(1, Mathf.CeilToInt(verticalDistance / 1f));
+            Vector3 verticalStep = move / verticalSteps;
+            for (int i = 0; i < verticalSteps; i++)
+            {
+                controller.Move(verticalStep);
+            }
         }
     }
 
@@ -360,10 +366,17 @@ public class Player_Movement_Level_2 : MonoBehaviour
         //     }
         // }
 
-        // Apply movement
+        // Apply movement in small substeps so collision behaviour does not
+        // depend on frame rate (large per-frame steps tunnel at low FPS).
         Vector3 movement = currentSpeed * Time.deltaTime * transform.forward;
         // velocity = movement;
-        controller.Move(movement);
+        float distance = movement.magnitude;
+        int steps = Mathf.Max(1, Mathf.CeilToInt(distance / 1f));
+        Vector3 stepMovement = movement / steps;
+        for (int i = 0; i < steps; i++)
+        {
+            controller.Move(stepMovement);
+        }
 
         // Velocity check
         float elapsed = Time.time - checkStartTime;
@@ -423,7 +436,6 @@ public class Player_Movement_Level_2 : MonoBehaviour
                 cam.transform.localEulerAngles = new Vector3(270, 0, 0);
             }
         }
-        gameObject.transform.Rotate(0, rotX, 0);
     }
 
     public void SetMouseSensitivity(float sensitivity) {
@@ -433,7 +445,8 @@ public class Player_Movement_Level_2 : MonoBehaviour
 
     void OnTriggerEnter(Collider hit) {
         Debug.Log(hit.gameObject.name);
-        if (hit.gameObject.name.Contains("Bad Car")) {
+        if (hit.gameObject.name.Contains("Bad Car") && gm != null && gm.gameActive)
+        {
             gm.GameLose();
         }
     }
@@ -568,7 +581,14 @@ public class Player_Movement_Level_2 : MonoBehaviour
     {
         Vector3 direction = (grapplePoint - transform.position).normalized;
 
-        controller.Move(grappleSpeed * Time.deltaTime * direction);
+        Vector3 pullMovement = grappleSpeed * Time.deltaTime * direction;
+        float pullDistance = pullMovement.magnitude;
+        int pullSteps = Mathf.Max(1, Mathf.CeilToInt(pullDistance / 1f));
+        Vector3 pullStep = pullMovement / pullSteps;
+        for (int i = 0; i < pullSteps; i++)
+        {
+            controller.Move(pullStep);
+        }
 
         // close enough, auto-cancel
         if (Vector3.Distance(transform.position, grapplePoint) < 1.5f)
@@ -580,10 +600,18 @@ public class Player_Movement_Level_2 : MonoBehaviour
     void CancelGrapple()
     {
         grappleState = GrappleState.Idle;
+        currentRopeLength = 0f;
 
         if (ropeObject != null)
+        {
             Destroy(ropeObject);
+        }
 
         ropeObject = null;
+    }
+
+    public void ResetGrappleForNewIteration()
+    {
+        CancelGrapple();
     }
 }

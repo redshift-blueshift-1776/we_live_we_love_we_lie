@@ -83,6 +83,11 @@ public class ImprovedCLSD : MonoBehaviour
             StopCoroutine(doLyricsCoroutine);
             doLyricsCoroutine = null;
         }
+        if (fillLyricsCoroutine != null)
+        {
+            StopCoroutine(fillLyricsCoroutine);
+            fillLyricsCoroutine = null;
+        }
         if (lineFillCoroutine != null)
             StopCoroutine(lineFillCoroutine);
 
@@ -148,13 +153,22 @@ public class ImprovedCLSD : MonoBehaviour
         if (nextLyricTime == 0) {
             nextLyricTime = AudioSettings.dspTime;
         }
+        double lastDspTime = AudioSettings.dspTime;
 
         while (currentLine < lyrics.Count && isAutoPlaying) {
-            double currentTime = AudioSettings.dspTime;
-            double waitTime = nextLyricTime - currentTime;
-
-            if (waitTime > 0)
-                yield return new WaitForSecondsRealtime((float)waitTime);
+            if (AudioListener.pause)
+            {
+                nextLyricTime += AudioSettings.dspTime - lastDspTime;
+                lastDspTime = AudioSettings.dspTime;
+                yield return null;
+                continue;
+            }
+            lastDspTime = AudioSettings.dspTime;
+            if (AudioSettings.dspTime < nextLyricTime)
+            {
+                yield return null;
+                continue;
+            }
 
             UpdateLyricsDisplay();
             UpdateLyricsProgressBar(startLineFill: true);
@@ -172,7 +186,7 @@ public class ImprovedCLSD : MonoBehaviour
 
     private void UpdateLyricsDisplay() {
         if (currentLine >= 0 && currentLine < lyrics.Count) {
-            StartCoroutine(fillLyrics());
+            fillLyricsCoroutine = StartCoroutine(fillLyrics());
         }
         UpdateLyricsProgressBar();
     }
@@ -183,6 +197,10 @@ public class ImprovedCLSD : MonoBehaviour
         while (elapsed < duration) {
             if (currentLine < lyrics.Count) {
                 yield return null;
+            }
+            if (currentLine >= lyrics.Count)
+            {
+                yield break;
             }
             string chars = lyrics[currentLine].text;
             int numChars = (int) (chars.Length * elapsed / duration);
@@ -198,26 +216,33 @@ public class ImprovedCLSD : MonoBehaviour
                 lyricsDisplay.text = charsToPut;
                 lyricsDisplayRight.text = "";
             }
-            elapsed += Time.deltaTime;
+            elapsed += Time.unscaledDeltaTime;
             yield return null;
         }
-        if (lyrics[currentLine].rightSide) {
-            lyricsDisplayRight.text = lyrics[currentLine].text;
-            lyricsDisplay.text = "";
-        } else {
-            lyricsDisplay.text = lyrics[currentLine].text;
-            lyricsDisplayRight.text = "";
+        if (currentLine < lyrics.Count)
+        {
+            if (lyrics[currentLine].rightSide) {
+                lyricsDisplayRight.text = lyrics[currentLine].text;
+                lyricsDisplay.text = "";
+            } else {
+                lyricsDisplay.text = lyrics[currentLine].text;
+                lyricsDisplayRight.text = "";
+            }
         }
         yield return null;
     }
 
     private void UpdateLyricsProgressBar(bool startLineFill = false) {
-        float percentage = (float)currentLine / (lyrics.Count - 1);
+        float percentage = 0f;
+        if (lyrics.Count > 1)
+        {
+            percentage = (float)currentLine / (lyrics.Count - 1);
+        }
         float barWidth = percentage * originalLyricsBarWidth;
 
         lyricsProgressBarFill.sizeDelta = new Vector2(barWidth, lyricsProgressBarFill.sizeDelta.y);
 
-        if (startLineFill && currentLine < lyrics.Count) {
+        if (startLineFill && lyrics.Count > 1 && currentLine < lyrics.Count) {
             float segmentWidth = originalLyricsBarWidth / (lyrics.Count - 1);
             float offsetX = segmentWidth * currentLine;
 
@@ -238,6 +263,7 @@ public class ImprovedCLSD : MonoBehaviour
     }
 
     private Coroutine lineFillCoroutine;
+    private Coroutine fillLyricsCoroutine;
 
     private IEnumerator FillLineBar(float duration, float segmentWidth, float offsetX) {
         float elapsed = 0f;

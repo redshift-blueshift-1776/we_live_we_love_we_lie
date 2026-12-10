@@ -23,13 +23,31 @@ public class Transition : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
-        transitionSound.SetActive(false);
-        failSound.SetActive(false);
+        if (transitionSound != null)
+        {
+            transitionSound.SetActive(false);
+        }
+        if (failSound != null)
+        {
+            failSound.SetActive(false);
+        }
         currentCoroutine = null;
-        rightWall.SetActive(false);
-        leftWall.SetActive(false);
-        topWall.SetActive(false);
-        bottomWall.SetActive(false);
+        if (rightWall != null)
+        {
+            rightWall.SetActive(false);
+        }
+        if (leftWall != null)
+        {
+            leftWall.SetActive(false);
+        }
+        if (topWall != null)
+        {
+            topWall.SetActive(false);
+        }
+        if (bottomWall != null)
+        {
+            bottomWall.SetActive(false);
+        }
         GameObject foundObject2 = GameObject.Find("Universal_Manager");
         if (foundObject2 != null) {
             um = foundObject2.GetComponent<Universal_Manager>();
@@ -135,6 +153,7 @@ public class Transition : MonoBehaviour
 
     public void ToLevel1() {
         if (currentCoroutine == null) {
+            Time.timeScale = 1f;
             currentCoroutine = StartCoroutine(LoadLevel1());
         }
     }
@@ -188,6 +207,7 @@ public class Transition : MonoBehaviour
 
     public void ToLevelSelect() {
         if (currentCoroutine == null) {
+            Time.timeScale = 1f;
             currentCoroutine = StartCoroutine(LoadLevelSelect());
         }
     }
@@ -241,6 +261,7 @@ public class Transition : MonoBehaviour
 
     public void ToMenu() {
         if (currentCoroutine == null) {
+            Time.timeScale = 1f;
             currentCoroutine = StartCoroutine(LoadMenu());
         }
     }
@@ -311,6 +332,7 @@ public class Transition : MonoBehaviour
 
     public void ToPrevious() {
         if (currentCoroutine == null) {
+            Time.timeScale = 1f;
             currentCoroutine = StartCoroutine(LoadPrevious());
         }
     }
@@ -367,6 +389,7 @@ public class Transition : MonoBehaviour
         if (currentCoroutine == null) {
             // Scene currentScene = SceneManager.GetActiveScene();
             // PlayerPrefs.SetInt("PreviousLevel", currentScene.buildIndex);
+            Time.timeScale = 1f;
             currentCoroutine = StartCoroutine(LoadFail());
         }
     }
@@ -446,10 +469,16 @@ public class Transition : MonoBehaviour
             //level 6 difficulties
             if (sceneNum == 7)
             {
+                GameObject[] existingDifficultyObjects = GameObject.FindGameObjectsWithTag("DifficultyInfo");
+                for (int i = 0; i < existingDifficultyObjects.Length; i++)
+                {
+                    Destroy(existingDifficultyObjects[i]);
+                }
                 GameObject level6difficulty = new GameObject($"Level6Difficulty{difficulty}");
                 level6difficulty.tag = "DifficultyInfo";
                 DontDestroyOnLoad(level6difficulty);
             }
+            Time.timeScale = 1f;
             currentCoroutine = StartCoroutine(LoadSpecified(sceneNum));
         }
     }

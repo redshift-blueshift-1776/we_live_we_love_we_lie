@@ -5,11 +5,13 @@ public class Open_Exploration_Scooter : MonoBehaviour
     [SerializeField] public GameObject scooterMountSound;
     [SerializeField] public bool usingThis;
     [SerializeField] public BoxCollider thisCollider;
+    private Vector3 originalScale;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         usingThis = false;
+        originalScale = transform.localScale;
         scooterMountSound.SetActive(false);
         thisCollider.enabled = true;
     }
@@ -46,6 +48,7 @@ public class Open_Exploration_Scooter : MonoBehaviour
         {
             usingThis = false;
             transform.SetParent(null);
+            transform.localScale = originalScale;
             // transform.SetLocalPositionAndRotation(new(0, -0.5f, 0), Quaternion.identity);
             thisCollider.enabled = true;
             g.transform.rotation = Quaternion.Euler(0, 0, 0);

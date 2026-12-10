@@ -37,6 +37,7 @@ public class LyricsSyncDisplay : MonoBehaviour
     private int currentLine = 0;
     private double nextLyricTime;
     private float secondsPerBeat;
+    private float lastSongTime;
 
 
     // Start is called before the first frame update
@@ -53,20 +54,25 @@ public class LyricsSyncDisplay : MonoBehaviour
 
     // Update is called once per frame
     void Update() {
-        if (!audioSource.isPlaying) {
-            // If the audio isn't playing, reset and show nothing
-            currentLine = 0;
-            nextLyricTime = 0;
-            lyricsDisplay.text = "";
+        if (audioSource == null)
+        {
             return;
         }
 
-        if (nextLyricTime == 0) {
-            // Sync with the exact DSP time when the audio starts playing
-            nextLyricTime = AudioSettings.dspTime;
+        float songTime = audioSource.time;
+        if (songTime < lastSongTime - 0.01f)
+        {
+            currentLine = 0;
+            nextLyricTime = 0;
+            lyricsDisplay.text = "";
+        }
+        lastSongTime = songTime;
+
+        if (!audioSource.isPlaying) {
+            return;
         }
 
-        if (currentLine < lyrics.Count && AudioSettings.dspTime >= nextLyricTime) {
+        if (currentLine < lyrics.Count && songTime >= nextLyricTime) {
             lyricsDisplay.text = lyrics[currentLine].text;
             nextLyricTime += lyrics[currentLine].duration * secondsPerBeat;
             currentLine++;

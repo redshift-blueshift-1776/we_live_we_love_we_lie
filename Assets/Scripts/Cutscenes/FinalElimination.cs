@@ -263,13 +263,25 @@ public class FinalElimination : MonoBehaviour
 
     public IEnumerator DropLoser() {
         if (toWin) {
-            EliminationPillar ep = opponentPillar.GetComponent<EliminationPillar>();
-            ep.CallOpenTrapDoor();
+            if (opponentPillar != null)
+            {
+                EliminationPillar ep = opponentPillar.GetComponent<EliminationPillar>();
+                if (ep != null)
+                {
+                    ep.CallOpenTrapDoor();
+                }
+            }
             yield return new WaitForSeconds(5f);
             SceneManager.LoadScene(nextSceneIndex);
         } else {
-            EliminationPillar ep = wadePillar.GetComponent<EliminationPillar>();
-            ep.CallOpenTrapDoor();
+            if (wadePillar != null)
+            {
+                EliminationPillar ep = wadePillar.GetComponent<EliminationPillar>();
+                if (ep != null)
+                {
+                    ep.CallOpenTrapDoor();
+                }
+            }
             yield return new WaitForSeconds(5f);
         }
         yield return null;

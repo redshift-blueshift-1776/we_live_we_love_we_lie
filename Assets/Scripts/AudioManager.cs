@@ -88,6 +88,10 @@ public class Sound
 
     public float getLength()
     {
+        if (source == null || source.clip == null)
+        {
+            return 0f;
+        }
         return source.clip.length;
     }
 
@@ -104,7 +108,7 @@ public class Sound
     {
         if (source != null)
         {
-            source.dopplerLevel = Mathf.Clamp(0, t, 5f);
+            source.dopplerLevel = Mathf.Clamp(t, 0f, 5f);
         }
     }
 
@@ -157,10 +161,21 @@ public class AudioManager : MonoBehaviour
 
     void Awake()
     {
+        if (Instance == null)
+        {
+            Instance = this;
+        }
+        if (sounds == null)
+        {
+            return;
+        }
         for (int i = 0; i < sounds.Count(); i++)
         {
             sounds[i].Init(gameObject);
-            soundIndices.Add(sounds[i].name, i);
+            if (!soundIndices.ContainsKey(sounds[i].name))
+            {
+                soundIndices.Add(sounds[i].name, i);
+            }
         }
     }
 
@@ -180,73 +195,131 @@ public class AudioManager : MonoBehaviour
 
     public void setStartTime(string name, float t)
     {
-        getSound(name).SetStartTime(t);
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.SetStartTime(t);
+        }
     }
 
     public void setVolume(string name, float volume)
     {
-        getSound(name).setVolume(volume);
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.setVolume(volume);
+        }
     }
 
     public bool isPlaying(string name)
     {
-        return getSound(name).isPlaying();
+        Sound sound = getSound(name);
+        if (sound == null)
+        {
+            return false;
+        }
+        return sound.isPlaying();
     }
 
     public void playSound(string name)
     {
-        getSound(name).Play();
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.Play();
+        }
     }
 
     public void pauseSound(string name)
     {
-        getSound(name).Pause();
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.Pause();
+        }
     }
 
     public void unPauseSound(string name)
     {
-        getSound(name).UnPause();
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.UnPause();
+        }
     }
 
     public void stopSound(string name)
     {
-        getSound(name).Stop();
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.Stop();
+        }
     }
 
     public void setIsLooping(string name, bool b)
     {
-        getSound(name).setIsLooping(b);
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.setIsLooping(b);
+        }
     }
 
     public float getLength(string name)
     {
-        return getSound(name).getLength();
+        Sound sound = getSound(name);
+        if (sound == null)
+        {
+            return 0f;
+        }
+        return sound.getLength();
     }
 
     //3D sound settings
     public void setSpatialBlend(string name, float t)
     {
-        getSound(name).setSpatialBlend(t);
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.setSpatialBlend(t);
+        }
     }
 
     public void setDopplerLevel(string name, float t)
     {
-        getSound(name).setDopplerLevel(t);
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.setDopplerLevel(t);
+        }
     }
 
     public void setVolumeRolloffMode(string name, string s)
     {
-        getSound(name).setVolumeRolloffMode(s);
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.setVolumeRolloffMode(s);
+        }
     }
 
     public void setMinDistance(string name, float t)
     {
-        getSound(name).setMinDistance(t);
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.setMinDistance(t);
+        }
     }
 
     public void setMaxDistance(string name, float t)
     {
-        getSound(name).setMaxDistance(t);
+        Sound sound = getSound(name);
+        if (sound != null)
+        {
+            sound.setMaxDistance(t);
+        }
     }
 
     public void setAll3D(float maxDistance = 50f)

@@ -12,6 +12,7 @@ public class EliminationPillar : MonoBehaviour
     [SerializeField] private GameObject rightHinge;
     [SerializeField] public GameObject transition;
     private Transition transitionScript;
+    private bool trapDoorOpening;
 
     [SerializeField] public float delay = 2f;
     [SerializeField] public bool eliminate;
@@ -23,10 +24,25 @@ public class EliminationPillar : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        foreach (GameObject part in glowingParts) {
-            part.GetComponent<MeshRenderer>().material = originalMaterial;
+        if (glowingParts != null)
+        {
+            foreach (GameObject part in glowingParts)
+            {
+                if (part == null)
+                {
+                    continue;
+                }
+                MeshRenderer partRenderer = part.GetComponent<MeshRenderer>();
+                if (partRenderer != null)
+                {
+                    partRenderer.material = originalMaterial;
+                }
+            }
         }
-        transitionScript = transition.GetComponent<Transition>();
+        if (transition != null)
+        {
+            transitionScript = transition.GetComponent<Transition>();
+        }
         if (drop) {
             StartCoroutine(OpenTrapDoor());
         }
@@ -39,6 +55,7 @@ public class EliminationPillar : MonoBehaviour
     }
 
     public IEnumerator OpenTrapDoor() {
+        trapDoorOpening = true;
         float duration = 1f;
         float elapsed = 0f;
         Quaternion leftStart = leftHinge.transform.localRotation;
@@ -46,8 +63,20 @@ public class EliminationPillar : MonoBehaviour
         Quaternion targetRotationLeft = Quaternion.Euler(0, 0, -90);
         Quaternion targetRotationRight = Quaternion.Euler(0, 0, 90);
         yield return new WaitForSeconds(delay);
-        foreach (GameObject part in glowingParts) {
-            part.GetComponent<MeshRenderer>().material = eliminateMaterial;
+        if (glowingParts != null)
+        {
+            foreach (GameObject part in glowingParts)
+            {
+                if (part == null)
+                {
+                    continue;
+                }
+                MeshRenderer partRenderer = part.GetComponent<MeshRenderer>();
+                if (partRenderer != null)
+                {
+                    partRenderer.material = eliminateMaterial;
+                }
+            }
         }
         while (elapsed < duration) {
             float t = elapsed / duration;
@@ -59,12 +88,25 @@ public class EliminationPillar : MonoBehaviour
             yield return null;
         }
         yield return new WaitForSeconds(3f);
-        if (eliminate) {
-            transitionScript.ToFail();
+        if (eliminate)
+        {
+            if (transitionScript != null)
+            {
+                transitionScript.ToFail();
+            }
+            else
+            {
+                SceneManager.LoadScene(5);
+            }
         }
     }
 
     public void CallOpenTrapDoor() {
+        if (trapDoorOpening)
+        {
+            return;
+        }
+        trapDoorOpening = true;
         StartCoroutine(OpenTrapDoor());
     }
 }

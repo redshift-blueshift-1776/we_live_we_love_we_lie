@@ -61,27 +61,61 @@ public class NPC_Dialogue : MonoBehaviour
     public NPC_Open_Exploration npcoe;
 
     void Start() {
-        npcoe = clsd_parent.GetComponent<NPC_Open_Exploration>();
+        if (clsd_parent != null)
+        {
+            npcoe = clsd_parent.GetComponent<NPC_Open_Exploration>();
+        }
         secondsPerBeat = 60f / beatsPerMinute;
 
         nextLyricTime = 0;
         currentLine = 0;
-        lyricsDisplay.text = "";
-        lyricsDisplayRight.text = "";
-        lyricsBackgroundRight.SetActive(false);
-        lyricsBackground.SetActive(false);
-        canvas.SetActive(false);
+        if (lyricsDisplay != null)
+        {
+            lyricsDisplay.text = "";
+        }
+        if (lyricsDisplayRight != null)
+        {
+            lyricsDisplayRight.text = "";
+        }
+        if (lyricsBackgroundRight != null)
+        {
+            lyricsBackgroundRight.SetActive(false);
+        }
+        if (lyricsBackground != null)
+        {
+            lyricsBackground.SetActive(false);
+        }
+        if (canvas != null)
+        {
+            canvas.SetActive(false);
+        }
 
-        nameDisplay.text = leftName;
-        nameDisplayRight.text = rightName;
+        if (nameDisplay != null)
+        {
+            nameDisplay.text = leftName;
+        }
+        if (nameDisplayRight != null)
+        {
+            nameDisplayRight.text = rightName;
+        }
 
-        originalLyricsBarWidth = lyricsProgressBarFill.sizeDelta.x;
+        if (lyricsProgressBarFill != null)
+        {
+            originalLyricsBarWidth = lyricsProgressBarFill.sizeDelta.x;
+        }
 
-        if (autoStart) showLyrics();
+        if (autoStart)
+        {
+            showLyrics();
+        }
     }
 
     void ParseLyrics() {
         lyrics = new List<DualLyricLine>();
+        if (lyricsText == null)
+        {
+            return;
+        }
         foreach (string line in lyricsText) {
             if (string.IsNullOrWhiteSpace(line)) continue;
             string[] parts = line.Split(':', 2);
@@ -137,11 +171,26 @@ public class NPC_Dialogue : MonoBehaviour
         Debug.Log("Called Show Lyrics");
         nextLyricTime = AudioSettings.dspTime;
         currentLine = 0;
-        lyricsDisplay.text = "";
-        lyricsDisplayRight.text = "";
-        nameDisplay.text = leftName;
-        nameDisplayRight.text = rightName;
-        canvas.SetActive(true);
+        if (lyricsDisplay != null)
+        {
+            lyricsDisplay.text = "";
+        }
+        if (lyricsDisplayRight != null)
+        {
+            lyricsDisplayRight.text = "";
+        }
+        if (nameDisplay != null)
+        {
+            nameDisplay.text = leftName;
+        }
+        if (nameDisplayRight != null)
+        {
+            nameDisplayRight.text = rightName;
+        }
+        if (canvas != null)
+        {
+            canvas.SetActive(true);
+        }
         isAutoPlaying = true;
 
         ResetLyricsProgressBar();
@@ -167,13 +216,25 @@ public class NPC_Dialogue : MonoBehaviour
         }
 
         // Fade everything out and exit
-        lyricsDisplay.text = "";
-        lyricsDisplayRight.text = "";
-        canvas.SetActive(false);
+        if (lyricsDisplay != null)
+        {
+            lyricsDisplay.text = "";
+        }
+        if (lyricsDisplayRight != null)
+        {
+            lyricsDisplayRight.text = "";
+        }
+        if (canvas != null)
+        {
+            canvas.SetActive(false);
+        }
 
         doLyricsCoroutine = null;
 
-        npcoe.endConversation();
+        if (npcoe != null)
+        {
+            npcoe.endConversation();
+        }
     }
 
     private void UpdateLyricsDisplay() {
@@ -305,15 +366,36 @@ public class NPC_Dialogue : MonoBehaviour
     }
 
     private void ResetLyricsProgressBar() {
-        lyricsProgressBarFill.sizeDelta = new Vector2(0, lyricsProgressBarFill.sizeDelta.y);
+        if (lyricsProgressBarFill != null)
+        {
+            lyricsProgressBarFill.sizeDelta = new Vector2(0, lyricsProgressBarFill.sizeDelta.y);
+        }
     }
 
     public void ClearLyrics() {
-        lyricsDisplay.text = "";
-        lyricsDisplayRight.text = "";
-        lyricsBackground.SetActive(false);
-        lyricsBackgroundRight.SetActive(false);
-        canvas.SetActive(false);
-        npcoe.endConversation();
+        if (lyricsDisplay != null)
+        {
+            lyricsDisplay.text = "";
+        }
+        if (lyricsDisplayRight != null)
+        {
+            lyricsDisplayRight.text = "";
+        }
+        if (lyricsBackground != null)
+        {
+            lyricsBackground.SetActive(false);
+        }
+        if (lyricsBackgroundRight != null)
+        {
+            lyricsBackgroundRight.SetActive(false);
+        }
+        if (canvas != null)
+        {
+            canvas.SetActive(false);
+        }
+        if (npcoe != null)
+        {
+            npcoe.endConversation();
+        }
     }
 }

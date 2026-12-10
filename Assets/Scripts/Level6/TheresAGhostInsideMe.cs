@@ -139,15 +139,8 @@ public class TheresAGhostInsideMe : MonoBehaviour
             SceneManager.LoadScene(0);
         }
         if (gameActive) {
-            if (timer >= timeLimit) {
-                if (difficulty == 2)
-                {
-                    GameWin();
-                }
-                else
-                {
-                    GameLose();
-                }
+            if (timer >= timeLimit && difficulty != 2) {
+                GameLose();
             }
             if (Input.GetKeyDown(KeyCode.C)) {
                 cam1.SetActive(!cam1.activeSelf);

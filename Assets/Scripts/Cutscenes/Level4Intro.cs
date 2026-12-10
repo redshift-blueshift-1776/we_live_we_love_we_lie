@@ -40,7 +40,7 @@ public class Level4Intro : MonoBehaviour
     [SerializeField] private float minLineDuration = 2.0f;
     [SerializeField] private float holdDuration = 0.5f;
 
-    [SerializeField] public int nextSceneIndex = 3;
+    [SerializeField] public int nextSceneIndex = 4;
         
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()

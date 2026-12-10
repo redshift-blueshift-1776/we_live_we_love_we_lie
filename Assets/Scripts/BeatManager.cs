@@ -12,18 +12,39 @@ public class BeatManager : MonoBehaviour {
 
     public double StartDspTime { get; set; }
 
+    private static double sharedStartDspTime;
+    private static bool sharedStartDspTimeSet;
+
     void Awake() {
-        Instance = this;
+        if (Instance == null || !Instance.enabled)
+        {
+            Instance = this;
+        }
+        sharedStartDspTimeSet = false;
     }
 
     void Start() {
-        // Sync when audio starts
-        StartDspTime = AudioSettings.dspTime;
+        if (tempo <= 0f)
+        {
+            tempo = 120f;
+        }
         secondsPerBeat = 60f / tempo;
-        // audioSource.Play();
-        StartDspTime = AudioSettings.dspTime + 0.1;
-        audioSource.PlayScheduled(StartDspTime);
+        StartDspTime = GetSharedStartDspTime();
+        if (audioSource != null)
+        {
+            audioSource.Stop();
+            audioSource.PlayScheduled(StartDspTime);
+        }
+    }
 
+    public static double GetSharedStartDspTime()
+    {
+        if (!sharedStartDspTimeSet)
+        {
+            sharedStartDspTime = AudioSettings.dspTime + 0.1;
+            sharedStartDspTimeSet = true;
+        }
+        return sharedStartDspTime;
     }
 
     public double GetSecondsPerBeat() {
@@ -31,14 +52,20 @@ public class BeatManager : MonoBehaviour {
     }
 
     public double GetNextBeatTime() {
+        if (secondsPerBeat <= 0)
+        {
+            return StartDspTime;
+        }
         double timeSinceStart = AudioSettings.dspTime - StartDspTime;
         int beatsPassed = Mathf.FloorToInt((float)(timeSinceStart / secondsPerBeat));
         return StartDspTime + (beatsPassed + 1) * secondsPerBeat;
     }
 
     public int GetCurrentBeatNumber() {
-        //return Mathf.FloorToInt((float)((AudioSettings.dspTime - StartDspTime) / secondsPerBeat));
-
+        if (secondsPerBeat <= 0)
+        {
+            return 0;
+        }
         double elapsed = AudioSettings.dspTime - StartDspTime;
         if (elapsed <= 0) return 0; // Audio hasn't started yet
         return (int) Mathf.Clamp(Mathf.FloorToInt((float)(elapsed / secondsPerBeat)), 0f, Mathf.Infinity);

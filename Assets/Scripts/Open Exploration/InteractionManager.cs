@@ -14,6 +14,7 @@ public class InteractionManager : MonoBehaviour
     public Transform player;
 
     public List<NPC_Open_Exploration> nearbyNPCs = new();
+    private List<NPC_Open_Exploration> allNPCs = new List<NPC_Open_Exploration>();
     private NPC_Open_Exploration currentNPC;
 
     public bool inConversation = false;
@@ -37,13 +38,16 @@ public class InteractionManager : MonoBehaviour
             SelectClosestNPC();
         }
 
-        if (Input.GetKeyDown(KeyCode.K)) {
-            nearbyNPCs = new();
+        if (Input.GetKeyDown(KeyCode.K))
+        {
+            nearbyNPCs.Clear();
+            currentNPC = null;
         }
 
-        npcVisual.SetActive(currentNPC != null && !inConversation
-                            && player.gameObject.GetComponent<Player_Movement_Open_Exploration>().vehicle
-                                == Player_Movement_Open_Exploration.OpenExplorationVehicle.Walking);
+        if (npcVisual != null)
+        {
+            npcVisual.SetActive(currentNPC != null && !inConversation);
+        }
 
         if (!inConversation && currentNPC != null && Input.GetMouseButtonDown(1))
         {
@@ -94,6 +98,22 @@ public class InteractionManager : MonoBehaviour
 
     void SelectClosestNPC()
     {
+        if (player == null)
+        {
+            currentNPC = null;
+            return;
+        }
+        if (allNPCs.Count == 0)
+        {
+            NPC_Open_Exploration[] foundNPCs = FindObjectsByType<NPC_Open_Exploration>(FindObjectsSortMode.None);
+            for (int i = 0; i < foundNPCs.Length; i++)
+            {
+                if (foundNPCs[i] != null && !allNPCs.Contains(foundNPCs[i]))
+                {
+                    allNPCs.Add(foundNPCs[i]);
+                }
+            }
+        }
         float closestDist = float.MaxValue;
         NPC_Open_Exploration closest = null;
 
@@ -105,8 +125,27 @@ public class InteractionManager : MonoBehaviour
                 continue;
             }
 
-            float dist = Vector3.Distance(player.position, npc.transform.position);
+            float dist = npc.DistanceToTalkTrigger(player.position);
             if (dist < closestDist)
+            {
+                closestDist = dist;
+                closest = npc;
+            }
+        }
+
+        // Proximity fallback: trigger registration alone is unreliable after
+        // conversation teleports, so also consider any NPC within its
+        // interact range even if its trigger never fired.
+        foreach (var npc in allNPCs.ToArray())
+        {
+            if (npc == null)
+            {
+                allNPCs.Remove(npc);
+                continue;
+            }
+
+            float dist = npc.DistanceToTalkTrigger(player.position);
+            if (dist <= npc.interactRange && dist < closestDist)
             {
                 closestDist = dist;
                 closest = npc;
@@ -118,17 +157,16 @@ public class InteractionManager : MonoBehaviour
 
     void StartConversation(NPC_Open_Exploration npc)
     {
-        if (inConversation || npc.talkingTo)
+        if (inConversation || npc == null || npc.talkingTo)
         {
             return;
         }
 
-        inConversation = true;
-        npc.StartConversationWrapper();
+        inConversation = npc.StartConversationWrapper();
     }
 
 
-    void EndConversation(NPC_Open_Exploration npc)
+    public void EndConversation(NPC_Open_Exploration npc)
     {
         if (!inConversation || npc == null)
         {

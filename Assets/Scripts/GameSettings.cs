@@ -28,9 +28,14 @@ public class GameSettings : MonoBehaviour
         });
     }
 
+    void OnDestroy()
+    {
+        AudioListener.pause = false;
+    }
+
     // Update is called once per frame
     void Update()
-    {   
+    {
         if (gameEnded)
         {
             settingStack.Clear();
@@ -44,7 +49,8 @@ public class GameSettings : MonoBehaviour
             if (!inSettings)
             {
                 settingStack.Push("Home");
-            } else
+            }
+            else if (settingStack.Count > 0)
             {
                 settingStack.Pop();
             }

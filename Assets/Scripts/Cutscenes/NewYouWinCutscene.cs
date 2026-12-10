@@ -97,11 +97,30 @@ public class NewYouWinCutscene : MonoBehaviour
         };
         ParseLyrics();
         StartCoroutine(StartCutsceneDSP());
+        StartCoroutine(DelayedFallbackFinal());
+    }
+
+    private bool finalLoadStarted;
+
+    IEnumerator DelayedFallbackFinal()
+    {
+        float waitSeconds = 60f;
+        if (director != null && director.duration > 0)
+        {
+            waitSeconds = (float)director.duration + 10f;
+        }
+        yield return new WaitForSecondsRealtime(waitSeconds);
+        goToFinalCutscene();
     }
 
     IEnumerator StartCutsceneDSP()
     {
         yield return null;
+
+        if (director == null)
+        {
+            yield break;
+        }
 
         dspStartTime = AudioSettings.dspTime + 0.2;
 
@@ -110,28 +129,47 @@ public class NewYouWinCutscene : MonoBehaviour
 
         director.Play();
 
+        if (director.playableGraph.IsValid())
+        {
+            director.playableGraph.GetRootPlayable(0).SetSpeed(0);
+        }
+
         while (AudioSettings.dspTime < dspStartTime)
         {
             yield return null;
         }
 
-        director.playableGraph.GetRootPlayable(0).SetSpeed(1);
+        if (director.playableGraph.IsValid())
+        {
+            director.playableGraph.GetRootPlayable(0).SetSpeed(1);
+        }
     }
 
     // Update is called once per frame
     void Update()
     {
-        lyricsDisplay.text = lyrics[currentLine].text;
-        Image i = lyricsBackground.GetComponent<Image>();
-        i.color = lyrics[currentLine].speakerColor;
+        if (lyrics != null && currentLine >= 0 && currentLine < lyrics.Count)
+        {
+            lyricsDisplay.text = lyrics[currentLine].text;
+            Image i = lyricsBackground.GetComponent<Image>();
+            i.color = lyrics[currentLine].speakerColor;
+        }
     }
 
     public void increaseCurrentLine() {
-        currentLine++;
+        if (lyrics != null && currentLine < lyrics.Count - 1)
+        {
+            currentLine++;
+        }
     }
 
     public void goToFinalCutscene()
     {
+        if (finalLoadStarted)
+        {
+            return;
+        }
+        finalLoadStarted = true;
         SceneManager.LoadScene(18);
     }
 

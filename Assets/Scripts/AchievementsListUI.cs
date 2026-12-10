@@ -11,6 +11,11 @@ public class AchievementsListUI : MonoBehaviour
     {
         var U = Universal_Manager.Instance;
 
+        if (U == null)
+        {
+            return;
+        }
+
         AddHeader("Story Mode");
         for (int i = 0; i < U.beatStoryModeLevels.Length; i++)
         {
@@ -50,9 +55,9 @@ public class AchievementsListUI : MonoBehaviour
         AddHeader("Open Exploration");
         AddAchievement("Find 10 Collectibles", "", U.openExplorationCollect10Collectibles);
         AddAchievement("Find 20 Collectibles", "", U.openExplorationCollect20Collectibles);
-        AddAchievement("Find 30 Collectibles", "", U.openExplorationCollect20Collectibles);
-        AddAchievement("Find 40 Collectibles", "", U.openExplorationCollect20Collectibles);
-        AddAchievement("Find 50 Collectibles", "", U.openExplorationCollect20Collectibles);
+        AddAchievement("Find 30 Collectibles", "", U.openExplorationCollect30Collectibles);
+        AddAchievement("Find 40 Collectibles", "", U.openExplorationCollect40Collectibles);
+        AddAchievement("Find 50 Collectibles", "", U.openExplorationCollect50Collectibles);
         for (int i = 0; i < U.numOpenExplorationLevels; i++)
         {
             AddAchievement(
@@ -60,6 +65,25 @@ public class AchievementsListUI : MonoBehaviour
                 "Complete Ball Challenge " + (i+1) + " in Open Exploration.",
                 U.openExplorationBallChallenges[i]
             );
+        }
+
+        // AddHeader("Open Exploration Collectibles Per Level");
+        string[] openExplorationLevelNames = new string[]
+        {
+            "Open Exploration 1",
+            "Open Exploration 2",
+            "Open Exploration After Level 1",
+            "Open Exploration 3",
+            "Open Exploration 4",
+            "Open Exploration Before Level 6",
+            "Open Exploration Before Level 8"
+        };
+        for (int i = 0; i < openExplorationLevelNames.Length; i++)
+        {
+            bool got5 = U.openExplorationLevel5Collectibles != null && i < U.openExplorationLevel5Collectibles.Length && U.openExplorationLevel5Collectibles[i];
+            bool got10 = U.openExplorationLevel10Collectibles != null && i < U.openExplorationLevel10Collectibles.Length && U.openExplorationLevel10Collectibles[i];
+            AddAchievement("Find 5 Collectibles in " + openExplorationLevelNames[i], "", got5);
+            AddAchievement("Find 10 Collectibles in " + openExplorationLevelNames[i], "", got10);
         }
 
     }
@@ -96,10 +120,12 @@ public class AchievementsListUI : MonoBehaviour
     public void EnableMobileSuperCheat()
     {
         PlayerPrefs.SetInt("mobileSuperCheat", 1);
+        PlayerPrefs.Save();
     }
 
     public void DisableMobileSuperCheat()
     {
         PlayerPrefs.SetInt("mobileSuperCheat", 0);
+        PlayerPrefs.Save();
     }
 }

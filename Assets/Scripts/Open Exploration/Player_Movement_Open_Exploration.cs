@@ -191,7 +191,13 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
             move.y = velocityScooter.y * Time.deltaTime; // Apply gravity
             if (controller.enabled)
             {
-                controller.Move(move);
+                float verticalDistance = move.magnitude;
+                int verticalSteps = Mathf.Max(1, Mathf.CeilToInt(verticalDistance / 1f));
+                Vector3 verticalStep = move / verticalSteps;
+                for (int i = 0; i < verticalSteps; i++)
+                {
+                    controller.Move(verticalStep);
+                }
             }
 
             if (Input.GetKeyDown(KeyCode.R)) {
@@ -217,7 +223,7 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (vehicle == OpenExplorationVehicle.Walking)
+        if (vehicle == OpenExplorationVehicle.Walking && controller != null && controller.enabled)
         {
             MovePlayer();
         }
@@ -225,6 +231,11 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
 
     private void Respawn()
     {
+        if (vehicle == OpenExplorationVehicle.Scooter && currentScooter != null)
+        {
+            currentScooter.Dismount(gameObject);
+        }
+        currentSpeed = 0f;
         controller.enabled = false;
         transform.position = initialPosition;
         transform.rotation = initialRotation;
@@ -522,7 +533,6 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
                 cam.transform.localEulerAngles = new Vector3(270, 0, 0);
             }
         }
-        gameObject.transform.Rotate(0, rotX, 0);
     }
 
     private Door currentDoor = null;
@@ -783,11 +793,18 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
             currentSpeed = 0f;
         }
 
-        // Apply movement
+        // Apply movement in small substeps so collision behaviour does not
+        // depend on frame rate (large per-frame steps tunnel at low FPS).
         Vector3 movement = currentSpeed * Time.deltaTime * transform.forward;
         if (controller.enabled)
         {
-            controller.Move(movement);
+            float distance = movement.magnitude;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(distance / 1f));
+            Vector3 stepMovement = movement / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                controller.Move(stepMovement);
+            }
         }
 
         // Velocity check
@@ -898,6 +915,5 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
                 cam.transform.localEulerAngles = new Vector3(270, 0, 0);
             }
         }
-        gameObject.transform.Rotate(0, rotX, 0);
     }
 }

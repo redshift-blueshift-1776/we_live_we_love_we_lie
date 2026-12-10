@@ -308,7 +308,7 @@ public class Player_Movement : MonoBehaviour
     }
 
     void OnTriggerEnter(Collider hit) {
-        if (hit.gameObject.name.Contains("Bullet")) {
+        if (hit.gameObject.name.Contains("Bullet") && gm != null && gm.gameActive) {
             MeshRenderer meshRenderer = GetComponent<MeshRenderer>();
             if (meshRenderer != null)
             {

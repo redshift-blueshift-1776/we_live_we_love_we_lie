@@ -9,6 +9,10 @@ public class MobileLookArea : MonoBehaviour,
 
     public void OnDrag(PointerEventData eventData)
     {
+        if (MobileSuperCheat.Instance == null)
+        {
+            return;
+        }
         MobileSuperCheat.Instance.lookX =
             eventData.delta.x * sensitivity;
 
@@ -18,6 +22,10 @@ public class MobileLookArea : MonoBehaviour,
 
     public void OnPointerUp(PointerEventData eventData)
     {
+        if (MobileSuperCheat.Instance == null)
+        {
+            return;
+        }
         MobileSuperCheat.Instance.lookX = 0;
         MobileSuperCheat.Instance.lookY = 0;
     }

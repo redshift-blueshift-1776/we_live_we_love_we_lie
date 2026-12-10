@@ -121,6 +121,7 @@ public class FootballCutscene : MonoBehaviour
         ParseLyrics();
 
         StartCoroutine(StartCutsceneDSP());
+        StartCoroutine(DelayedFallbackTransition());
     }
 
     void SetupDetailMode()
@@ -231,6 +232,11 @@ public class FootballCutscene : MonoBehaviour
     {
         yield return null;
 
+        if (director == null)
+        {
+            yield break;
+        }
+
         dspStartTime =
             AudioSettings.dspTime + 0.2;
 
@@ -239,14 +245,20 @@ public class FootballCutscene : MonoBehaviour
 
         director.Play();
 
+        if (director.playableGraph.IsValid())
+        {
+            director.playableGraph.GetRootPlayable(0).SetSpeed(0);
+        }
+
         while (AudioSettings.dspTime < dspStartTime)
         {
             yield return null;
         }
 
-        director.playableGraph
-            .GetRootPlayable(0)
-            .SetSpeed(1);
+        if (director.playableGraph.IsValid())
+        {
+            director.playableGraph.GetRootPlayable(0).SetSpeed(1);
+        }
     }
 
     void Update()
@@ -395,8 +407,26 @@ public class FootballCutscene : MonoBehaviour
         }
     }
 
+    private bool transitionStarted;
+
+    IEnumerator DelayedFallbackTransition()
+    {
+        float waitSeconds = 60f;
+        if (director != null && director.duration > 0)
+        {
+            waitSeconds = (float)director.duration + 10f;
+        }
+        yield return new WaitForSecondsRealtime(waitSeconds);
+        BeginMusicVideoTransition();
+    }
+
     public void BeginMusicVideoTransition()
     {
+        if (transitionStarted)
+        {
+            return;
+        }
+        transitionStarted = true;
         StartCoroutine(
             TransitionToDanceCutscene()
         );

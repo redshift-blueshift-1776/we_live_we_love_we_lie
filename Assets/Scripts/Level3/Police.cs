@@ -54,7 +54,7 @@ public class Police : MonoBehaviour
     private Queue<Vector3> pathQueue = new Queue<Vector3>();
 
     private Vector2Int startCell;
-    private Vector2Int goalCell;
+    private Vector2Int goalCell = new Vector2Int(-1, -1);
     private Dictionary<int, List<int>> adjacencyList;
 
     private Vector3 lastPosition;
@@ -86,23 +86,31 @@ public class Police : MonoBehaviour
     void Update()
     {
         if (gameScript.gameActive && gameScript.hitRealWall) {
-            // Find path to player
-            adjacencyList = BuildAdjacencyList(mazeGenerator);
+            // Find path to player. Rebuild only when the player's cell changes,
+            // instead of enqueueing a fresh BFS path every frame.
             startCell = WorldToGrid(transform.position);
-            if (goalCell != WorldToGrid(player.transform.position)) {
+            bool goalChanged = goalCell != WorldToGrid(player.transform.position);
+            if (goalChanged) {
                 goalCell = WorldToGrid(player.transform.position);
                 pathQueue = new Queue<Vector3>();
+            }
+            bool needsPath = goalChanged || pathQueue.Count == 0;
+            if (needsPath)
+            {
+                adjacencyList = BuildAdjacencyList(mazeGenerator);
             }
 
             if (startCell != goalCell) {
                 currState = EnemyState.Follow;
-                List<Vector3> path = FindPathBFS(startCell, goalCell);
-                if (path.Count > 0)
+                if (needsPath)
                 {
-                    foreach (var pos in path)
+                    List<Vector3> path = FindPathBFS(startCell, goalCell);
+                    if (path.Count > 0)
                     {
-                        pathQueue.Enqueue(pos);
-                        //Debug.Log(pos);
+                        foreach (var pos in path)
+                        {
+                            pathQueue.Enqueue(pos);
+                        }
                     }
                 }
                 if (pathQueue.Count > 0)
@@ -130,23 +138,40 @@ public class Police : MonoBehaviour
                 }
                 
             } else {
-                currentCoroutine = null;
-                leftLegJoint.transform.localRotation = Quaternion.Euler(Mathf.Sin(Time.time / legPeriod * 2 * Mathf.PI) * legRange,0,0);
-                rightLegJoint.transform.localRotation = Quaternion.Euler(-Mathf.Sin(Time.time / legPeriod * 2 * Mathf.PI) * legRange,0,0);
+                if (currentCoroutine != null)
+                {
+                    StopCoroutine(currentCoroutine);
+                    currentCoroutine = null;
+                }
+                if (leftLegJoint != null && rightLegJoint != null && legPeriod > 0f)
+                {
+                    leftLegJoint.transform.localRotation = Quaternion.Euler(Mathf.Sin(Time.time / legPeriod * 2 * Mathf.PI) * legRange,0,0);
+                    rightLegJoint.transform.localRotation = Quaternion.Euler(-Mathf.Sin(Time.time / legPeriod * 2 * Mathf.PI) * legRange,0,0);
+                }
             }
         }
     }
 
     public IEnumerator ShootBullet() {
         while (currState == EnemyState.Shoot && gameScript.gameActive) {
-            gunSound.Play();
-            var projectile = Instantiate(bullet, transform);
-            projectile.SetActive(true);
-            var projectileScript = projectile.GetComponent<Bullet>();
-            projectileScript.targetPosition = player.transform.position + new Vector3(0f, 1.5f, 0f);
-            projectileScript.startPosition = bulletSpawn.transform.position;
+            if (gunSound != null)
+            {
+                gunSound.Play();
+            }
+            if (bullet != null && bulletSpawn != null && player != null)
+            {
+                var projectile = Instantiate(bullet);
+                projectile.SetActive(true);
+                var projectileScript = projectile.GetComponent<Bullet>();
+                if (projectileScript != null)
+                {
+                    projectileScript.targetPosition = player.transform.position + new Vector3(0f, 1.5f, 0f);
+                    projectileScript.startPosition = bulletSpawn.transform.position;
+                }
+            }
             yield return new WaitForSeconds(1f);
         }
+        currentCoroutine = null;
     }
 
     private Dictionary<int, List<int>> BuildAdjacencyList(Maze_Generator maze)

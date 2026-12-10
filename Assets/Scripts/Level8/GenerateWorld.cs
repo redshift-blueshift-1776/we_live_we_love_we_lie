@@ -83,7 +83,10 @@ public class GenerateWorld : MonoBehaviour
     {
         if (gm == null) gm = FindFirstObjectByType<SecondWeLiveWeLoveWeLie>();
         if (gm == null || !gm.gameActive) return;
-        if (!BeatManager.Instance.audioSource.isPlaying) return;
+        if (BeatManager.Instance == null || BeatManager.Instance.audioSource == null || !BeatManager.Instance.audioSource.isPlaying)
+        {
+            return;
+        }
 
         // Sync BPM for custom levels so forward movement matches note timing (story uses 145 BPM)
         // SecondWeLiveWeLoveWeLie sets its secondsPerBeat to 60/bpm/4 for custom; mirror it here.

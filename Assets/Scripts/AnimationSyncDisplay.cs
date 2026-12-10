@@ -36,7 +36,10 @@ public class AnimationSyncDisplay : MonoBehaviour
         // Don't start the animations until the audio actually starts playing
         nextImageTime = 0;
         currentLine = 0;
-        imageDisplay.texture = images[0];
+        if (imageDisplay != null && images != null && images.Length > 0)
+        {
+            imageDisplay.texture = images[0];
+        }
         canvas.SetActive(false);
         originalAnimationBarWidth = animationProgressBarFill.sizeDelta.x;
 
@@ -72,12 +75,6 @@ public class AnimationSyncDisplay : MonoBehaviour
         } else {
             // Reached the end manually – treat like skip
             StopAutoPlay();
-            // lyricsDisplay.text = "";
-            canvas.SetActive(false);
-            doAnimationCoroutine = null;
-            SceneManager.LoadScene(nextSceneNumber);
-        }
-        if (currentLine >= images.Length - 1) {
             // lyricsDisplay.text = "";
             canvas.SetActive(false);
             doAnimationCoroutine = null;
@@ -124,16 +121,30 @@ public class AnimationSyncDisplay : MonoBehaviour
             nextImageTime = AudioSettings.dspTime;
         }
 
+        double lastDspTime = AudioSettings.dspTime;
         while (currentLine < images.Length && isAutoPlaying) {
-            double currentTime = AudioSettings.dspTime;
-            double waitTime = nextImageTime - currentTime;
-
-            if (waitTime > 0)
-                yield return new WaitForSecondsRealtime((float)waitTime);
+            if (AudioListener.pause)
+            {
+                nextImageTime += AudioSettings.dspTime - lastDspTime;
+                lastDspTime = AudioSettings.dspTime;
+                yield return null;
+                continue;
+            }
+            lastDspTime = AudioSettings.dspTime;
+            if (AudioSettings.dspTime < nextImageTime)
+            {
+                yield return null;
+                continue;
+            }
 
             UpdateAnimationDisplay();
             UpdateAnimationProgressBar(startLineFill: true);
-            nextImageTime += durations[currentLine] * secondsPerBeat;
+            float lineDuration = 0f;
+            if (durations != null && currentLine < durations.Length)
+            {
+                lineDuration = durations[currentLine] * secondsPerBeat;
+            }
+            nextImageTime += lineDuration;
             currentLine++;
         }
 
@@ -154,12 +165,16 @@ public class AnimationSyncDisplay : MonoBehaviour
     }
 
     private void UpdateAnimationProgressBar(bool startLineFill = false) {
-        float percentage = (float)currentLine / (images.Length - 1);
+        float percentage = 0f;
+        if (images != null && images.Length > 1)
+        {
+            percentage = (float)currentLine / (images.Length - 1);
+        }
         float barWidth = percentage * originalAnimationBarWidth;
 
         animationProgressBarFill.sizeDelta = new Vector2(barWidth, animationProgressBarFill.sizeDelta.y);
 
-        if (startLineFill && currentLine < images.Length) {
+        if (startLineFill && images != null && images.Length > 1 && durations != null && currentLine < images.Length && currentLine < durations.Length) {
             float segmentWidth = originalAnimationBarWidth / (images.Length - 1);
             float offsetX = segmentWidth * currentLine;
 

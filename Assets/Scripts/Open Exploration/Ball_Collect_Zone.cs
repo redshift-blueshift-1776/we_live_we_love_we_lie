@@ -26,6 +26,10 @@ public class Ball_Collect_Zone : MonoBehaviour
 
     public IEnumerator collectVisualization() {
         GameObject foundObject = GameObject.Find("Player_Open_Exploration/Canvas/Ball_Collected_Visual");
+        if (foundObject == null)
+        {
+            foundObject = GameObject.Find("Stuff/Canvas/Ball_Collected_Visual");
+        }
         if (foundObject != null) {
             Debug.Log("Found Visual");
             foundObject.SetActive(true);

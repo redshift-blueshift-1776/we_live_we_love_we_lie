@@ -14,6 +14,7 @@ public class NPC_Open_Exploration : MonoBehaviour
     private InteractionManager interactionManager;
     public GameObject player;
     public GameObject mainCamera;
+    public BoxCollider talkTrigger;
 
     public bool talkingTo;
 
@@ -27,6 +28,7 @@ public class NPC_Open_Exploration : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        CacheTalkTrigger();
         interactionManager = InteractionManager.Instance;
         npcd = iclsd.GetComponent<NPC_Dialogue>();
         player = GameObject.Find("Player_Open_Exploration");
@@ -343,7 +345,7 @@ public class NPC_Open_Exploration : MonoBehaviour
 
     private void FreezePlayer()
     {
-        if (player.TryGetComponent<CharacterController>(out var cc))
+        if (player != null && player.TryGetComponent<CharacterController>(out var cc))
         {
             cc.enabled = false;
         }
@@ -355,8 +357,14 @@ public class NPC_Open_Exploration : MonoBehaviour
 
     private void UnfreezePlayer()
     {
-        player.GetComponent<CharacterController>().enabled = true;
-        player.GetComponent<Player_Movement_Open_Exploration>().movementLocked = false;
+        if (player != null && player.TryGetComponent<CharacterController>(out var cc))
+        {
+            cc.enabled = true;
+        }
+        if (player != null && player.TryGetComponent<Player_Movement_Open_Exploration>(out var playerMovement))
+        {
+            playerMovement.movementLocked = false;
+        }
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
     }
@@ -376,7 +384,18 @@ public class NPC_Open_Exploration : MonoBehaviour
         }
 
         UnfreezePlayer();
-        npcd.ClearLyrics();
+        if (!playerInRange && interactionManager != null)
+        {
+            interactionManager.UnregisterNPC(this);
+        }
+        if (interactionManager != null && interactionManager.inConversation)
+        {
+            interactionManager.EndConversation(this);
+        }
+        if (npcd != null)
+        {
+            npcd.ClearLyrics();
+        }
         GameObject foundObject = GameObject.Find("Player_Open_Exploration/Canvas/RawImage");
         if (foundObject != null) {
             // Debug.Log("Found Visual");
@@ -386,24 +405,28 @@ public class NPC_Open_Exploration : MonoBehaviour
         }
     }
 
-    public void StartConversationWrapper()
+    public bool StartConversationWrapper()
     {
-        if (player.GetComponent<Player_Movement_Open_Exploration>().vehicle
-            != Player_Movement_Open_Exploration.OpenExplorationVehicle.Walking)
+        if (player == null)
         {
-            return;
+            return false;
         }
         if (conversationRoutine != null)
         {
             StopCoroutine(conversationRoutine);
-        }  
+        }
 
         conversationRoutine = StartCoroutine(StartConversation());
+        return true;
     }
 
 
     public IEnumerator StartConversation() {
         if (talkingTo)
+        {
+            yield break;
+        }
+        if (mainCamera == null)
         {
             yield break;
         }
@@ -436,6 +459,11 @@ public class NPC_Open_Exploration : MonoBehaviour
         float elapsed = 0f;
         float duration = 2f;
         while (elapsed < duration) {
+            if (player == null)
+            {
+                endConversation();
+                yield break;
+            }
             float tx = elapsed / duration;
             float t = tx * tx;
             player.transform.SetPositionAndRotation(Vector3.Lerp(startPosition, targetPosition, t),
@@ -446,8 +474,38 @@ public class NPC_Open_Exploration : MonoBehaviour
         }
         player.transform.SetPositionAndRotation(targetPosition, targetRotation);
         Debug.Log("Calling Show Lyrics");
-        npcd.showLyrics();
+        if (npcd != null)
+        {
+            npcd.showLyrics();
+        }
+        else
+        {
+            endConversation();
+        }
         yield return null;
+    }
+
+    private void CacheTalkTrigger()
+    {
+        BoxCollider[] colliders = GetComponents<BoxCollider>();
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            if (colliders[i].isTrigger)
+            {
+                talkTrigger = colliders[i];
+                return;
+            }
+        }
+    }
+
+    public float DistanceToTalkTrigger(Vector3 position)
+    {
+        if (talkTrigger == null)
+        {
+            return Vector3.Distance(position, transform.position);
+        }
+        Vector3 closest = talkTrigger.ClosestPoint(position);
+        return Vector3.Distance(position, closest);
     }
 
     void OnTriggerEnter(Collider other)
@@ -455,7 +513,10 @@ public class NPC_Open_Exploration : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             playerInRange = true;
-            interactionManager.RegisterNPC(this);
+            if (interactionManager != null)
+            {
+                interactionManager.RegisterNPC(this);
+            }
         }
     }
 
@@ -464,13 +525,16 @@ public class NPC_Open_Exploration : MonoBehaviour
         if (!other.CompareTag("Player")) {
             return;
         }
+        playerInRange = false;
         if (talkingTo)
         {
             return;
         }
 
-        playerInRange = false;
-        interactionManager.UnregisterNPC(this);
+        if (interactionManager != null)
+        {
+            interactionManager.UnregisterNPC(this);
+        }
     }
 
 }

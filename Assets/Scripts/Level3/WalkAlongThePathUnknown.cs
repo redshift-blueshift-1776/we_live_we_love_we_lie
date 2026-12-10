@@ -144,6 +144,10 @@ public class WalkAlongThePathUnknown : MonoBehaviour
     }
 
     public void Fail() {
+        if (!gameActive)
+        {
+            return;
+        }
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         Scene currentScene = SceneManager.GetActiveScene();

@@ -70,6 +70,14 @@ public class Maze_Generator : MonoBehaviour
     }
 
     public void GenerateGraph() {
+        if (walls == null)
+        {
+            walls = new List<GameObject>();
+        }
+        else
+        {
+            walls.Clear();
+        }
         foreach (Transform child in transform)
         {
             if (child.name.StartsWith("Wall_"))

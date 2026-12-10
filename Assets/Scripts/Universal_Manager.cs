@@ -79,6 +79,8 @@ public class Universal_Manager : MonoBehaviour
     public bool openExplorationCollect40Collectibles;
     public bool openExplorationCollect50Collectibles;
     public bool[] openExplorationBallChallenges;
+    public bool[] openExplorationLevel5Collectibles;
+    public bool[] openExplorationLevel10Collectibles;
 
     [Header("Camera Effects")]
     public int usePostProcessing;
@@ -86,6 +88,9 @@ public class Universal_Manager : MonoBehaviour
     [SerializeField] public RenderTexture cameraEffect;
     [SerializeField] public GameObject defaultRawImage;
     [SerializeField] public GameObject cameraEffectRawImage;
+
+    [SerializeField] private TMP_Text volumeText;
+    private float volumeTextTimer;
 
     public bool skipTransitions = false;
 
@@ -118,6 +123,13 @@ public class Universal_Manager : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject); // Persist this instance
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
     }
     
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -134,6 +146,8 @@ public class Universal_Manager : MonoBehaviour
         openExplorationCollectibles = new bool[numOpenExplorationCollectibles];
         numCollectiblesCollected = 0;
         openExplorationBallChallenges = new bool[numOpenExplorationLevels];
+        openExplorationLevel5Collectibles = new bool[numOpenExplorationLevels];
+        openExplorationLevel10Collectibles = new bool[numOpenExplorationLevels];
         _cachedMainCamera = Camera.main;
         if (defaultRawImage != null) {
             defaultRawImage.SetActive(false);
@@ -145,6 +159,27 @@ public class Universal_Manager : MonoBehaviour
         } else {
             Debug.LogWarning("Universal_Manager: cameraEffectRawImage not assigned in inspector.");
         }
+        if (volumeText != null)
+        {
+            volumeText.alpha = 0f;
+        }
+    }
+
+    private void ShowVolumeText(float volume)
+    {
+        if (volumeText != null)
+        {
+            int percent = Mathf.RoundToInt(Mathf.Clamp01(volume) * 100f);
+            volumeText.text = "Volume: " + percent + "%";
+            volumeText.alpha = 1f;
+        }
+        volumeTextTimer = 2f;
+    }
+
+    private bool CheatCombo(KeyCode first, KeyCode second)
+    {
+        return (Input.GetKeyDown(first) && Input.GetKey(second))
+            || (Input.GetKey(first) && Input.GetKeyDown(second));
     }
 
     // Update is called once per frame
@@ -169,6 +204,15 @@ public class Universal_Manager : MonoBehaviour
         beatStoryMode = PlayerPrefs.GetInt("beatStoryMode", 0) == 1;
 
         usePostProcessing = PlayerPrefs.GetInt("useVisualEffects", 1);
+        AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat("audioMasterVolume", 1f));
+        if (volumeTextTimer > 0f)
+        {
+            volumeTextTimer -= Time.unscaledDeltaTime;
+            if (volumeText != null)
+            {
+                volumeText.alpha = Mathf.Clamp01(volumeTextTimer / 0.5f);
+            }
+        }
         var mainCam = GetMainCamera();
         if (mainCam != null)
         {
@@ -210,48 +254,71 @@ public class Universal_Manager : MonoBehaviour
         // --------------------
 
         // High Detail Mode
-        if (Input.GetKey(KeyCode.E) && Input.GetKey(KeyCode.P)) {
+        if (CheatCombo(KeyCode.E, KeyCode.P)) {
             Debug.Log("Enabling Post Processing");
             PlayerPrefs.SetInt("useVisualEffects", 1);
+            PlayerPrefs.Save();
         }
 
         // Super Low Detail Mode
-        if (Input.GetKey(KeyCode.P) && Input.GetKey(KeyCode.I)) {
+        if (CheatCombo(KeyCode.P, KeyCode.I)) {
             Debug.Log("Using Image Pixel");
             PlayerPrefs.SetInt("useVisualEffects", 2);
+            PlayerPrefs.Save();
         }
 
         // Low Detail Mode
-        if (Input.GetKey(KeyCode.N) && Input.GetKey(KeyCode.P)) {
+        if (CheatCombo(KeyCode.N, KeyCode.P)) {
             Debug.Log("Disabling Post Processing");
             PlayerPrefs.SetInt("useVisualEffects", 0);
+            PlayerPrefs.Save();
+        }
+
+        // Master volume down/up
+        if (Input.GetKeyDown(KeyCode.LeftBracket))
+        {
+            float volumeDown = Mathf.Clamp01(PlayerPrefs.GetFloat("audioMasterVolume", 1f) - 0.1f);
+            PlayerPrefs.SetFloat("audioMasterVolume", volumeDown);
+            PlayerPrefs.Save();
+            ShowVolumeText(volumeDown);
+            Debug.Log("Master volume: " + volumeDown);
+        }
+        if (Input.GetKeyDown(KeyCode.RightBracket))
+        {
+            float volumeUp = Mathf.Clamp01(PlayerPrefs.GetFloat("audioMasterVolume", 1f) + 0.1f);
+            PlayerPrefs.SetFloat("audioMasterVolume", volumeUp);
+            PlayerPrefs.Save();
+            ShowVolumeText(volumeUp);
+            Debug.Log("Master volume: " + volumeUp);
         }
 
         // Show Cursor
-        if (Input.GetKey(KeyCode.C) && Input.GetKey(KeyCode.V))
+        if (CheatCombo(KeyCode.C, KeyCode.V))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
 
         // Hide Cursor
-        if (Input.GetKey(KeyCode.H) && Input.GetKey(KeyCode.C))
+        if (CheatCombo(KeyCode.H, KeyCode.C))
         {
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
 
         // Skip or not skip transitions
-        if (Input.GetKey(KeyCode.N) && Input.GetKey(KeyCode.T))
+        if (CheatCombo(KeyCode.N, KeyCode.T))
         {
             Debug.Log("Skipping Transition Animations");
             PlayerPrefs.SetInt("skipTransitions", 1);
+            PlayerPrefs.Save();
         }
 
-        if (Input.GetKey(KeyCode.Y) && Input.GetKey(KeyCode.T))
+        if (CheatCombo(KeyCode.Y, KeyCode.T))
         {
             Debug.Log("Not skipping Transition Animations");
             PlayerPrefs.SetInt("skipTransitions", 0);
+            PlayerPrefs.Save();
         }
 
         // ------------------
@@ -259,28 +326,28 @@ public class Universal_Manager : MonoBehaviour
         // ------------------
 
         // Quit to Menu
-        if (Input.GetKey(KeyCode.Q) && Input.GetKey(KeyCode.M)) {
+        if (CheatCombo(KeyCode.Q, KeyCode.M)) {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene(0);
         }
 
         // Go to Level Select (MAIN CHEAT CODE)
-        if (Input.GetKey(KeyCode.L) && Input.GetKey(KeyCode.S)) {
+        if (CheatCombo(KeyCode.L, KeyCode.S)) {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene(8);
         }
 
         // Begin Story
-        if (Input.GetKey(KeyCode.B) && Input.GetKey(KeyCode.S)) {
+        if (CheatCombo(KeyCode.B, KeyCode.S)) {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene(23);
         }
 
         // Force Reset
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.R))
+        if (CheatCombo(KeyCode.F, KeyCode.R))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -288,49 +355,49 @@ public class Universal_Manager : MonoBehaviour
         }
 
         // Skip to Level Cheat Codes
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.Alpha1))
+        if (CheatCombo(KeyCode.F, KeyCode.Alpha1))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Intro to Level 1");
         }
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.Alpha2))
+        if (CheatCombo(KeyCode.F, KeyCode.Alpha2))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Intro to Level 2");
         }
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.Alpha3))
+        if (CheatCombo(KeyCode.F, KeyCode.Alpha3))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Intro to Level 3");
         }
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.Alpha4))
+        if (CheatCombo(KeyCode.F, KeyCode.Alpha4))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Intro to Level 4");
         }
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.Alpha5))
+        if (CheatCombo(KeyCode.F, KeyCode.Alpha5))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Intro to Level 5");
         }
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.Alpha6))
+        if (CheatCombo(KeyCode.F, KeyCode.Alpha6))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Intro to Level 6");
         }
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.Alpha7))
+        if (CheatCombo(KeyCode.F, KeyCode.Alpha7))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Intro to Level 7");
         }
-        if (Input.GetKey(KeyCode.F) && Input.GetKey(KeyCode.Alpha8))
+        if (CheatCombo(KeyCode.F, KeyCode.Alpha8))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -338,49 +405,49 @@ public class Universal_Manager : MonoBehaviour
         }
 
         // Skip to Open Exploration Cheat Codes
-        if (Input.GetKey(KeyCode.O) && Input.GetKey(KeyCode.Alpha1))
+        if (CheatCombo(KeyCode.O, KeyCode.Alpha1))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Open Exploration 2");
         }
-        if (Input.GetKey(KeyCode.O) && Input.GetKey(KeyCode.Alpha2))
+        if (CheatCombo(KeyCode.O, KeyCode.Alpha2))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Open Exploration After Level 1");
         }
-        if (Input.GetKey(KeyCode.O) && Input.GetKey(KeyCode.Alpha3))
+        if (CheatCombo(KeyCode.O, KeyCode.Alpha3))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("FootballGame");
         }
-        if (Input.GetKey(KeyCode.O) && Input.GetKey(KeyCode.Alpha4))
+        if (CheatCombo(KeyCode.O, KeyCode.Alpha4))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Alien Party Intro");
         }
-        if (Input.GetKey(KeyCode.O) && Input.GetKey(KeyCode.Alpha5))
+        if (CheatCombo(KeyCode.O, KeyCode.Alpha5))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Open Exploration 4");
         }
-        if (Input.GetKey(KeyCode.O) && Input.GetKey(KeyCode.Alpha6))
+        if (CheatCombo(KeyCode.O, KeyCode.Alpha6))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Open Exploration Before Level 6");
         }
-        if (Input.GetKey(KeyCode.O) && Input.GetKey(KeyCode.Alpha7))
+        if (CheatCombo(KeyCode.O, KeyCode.Alpha7))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SceneManager.LoadScene("Level6To7");
         }
-        if (Input.GetKey(KeyCode.O) && Input.GetKey(KeyCode.Alpha8))
+        if (CheatCombo(KeyCode.O, KeyCode.Alpha8))
         {
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -437,6 +504,30 @@ public class Universal_Manager : MonoBehaviour
                 openExplorationCollect50Collectibles = true;
             } else {
                 openExplorationCollect50Collectibles = false;
+            }
+
+            int[] perLevelCollectCounts = new int[numOpenExplorationLevels];
+            for (int i = 0; i < openExplorationCollectibles.Length; i++)
+            {
+                if (openExplorationCollectibles[i])
+                {
+                    int levelIndex = i / 10;
+                    if (levelIndex >= 0 && levelIndex < perLevelCollectCounts.Length)
+                    {
+                        perLevelCollectCounts[levelIndex]++;
+                    }
+                }
+            }
+            for (int i = 0; i < perLevelCollectCounts.Length; i++)
+            {
+                if (openExplorationLevel5Collectibles != null && i < openExplorationLevel5Collectibles.Length)
+                {
+                    openExplorationLevel5Collectibles[i] = perLevelCollectCounts[i] >= 5;
+                }
+                if (openExplorationLevel10Collectibles != null && i < openExplorationLevel10Collectibles.Length)
+                {
+                    openExplorationLevel10Collectibles[i] = perLevelCollectCounts[i] >= 10;
+                }
             }
 
             for (int i = 0; i < numOpenExplorationLevels; i++) {

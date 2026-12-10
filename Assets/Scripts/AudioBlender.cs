@@ -12,13 +12,27 @@ public class AudioBlender : MonoBehaviour
 
     void Start()
     {
-        song1.Stop();
-        song2.Stop();
+        double startTime = BeatManager.GetSharedStartDspTime();
+        ScheduleIfNoBeatManager(song1, startTime);
+        ScheduleIfNoBeatManager(song2, startTime);
+    }
 
-        double startTime = AudioSettings.dspTime + 0.2;
-
-        song1.PlayScheduled(startTime);
-        song2.PlayScheduled(startTime);
+    private void ScheduleIfNoBeatManager(AudioSource source, double startTime)
+    {
+        if (source == null)
+        {
+            return;
+        }
+        BeatManager[] beatManagers = FindObjectsByType<BeatManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < beatManagers.Length; i++)
+        {
+            if (beatManagers[i].enabled && beatManagers[i].audioSource == source)
+            {
+                return;
+            }
+        }
+        source.Stop();
+        source.PlayScheduled(startTime);
     }
 
     void Update()
@@ -31,7 +45,13 @@ public class AudioBlender : MonoBehaviour
 
     public void SetRatio(float r)
     {
-        song1.volume = Mathf.Clamp01(maxVolume * (2 * r - r * r));
-        song2.volume = Mathf.Clamp01(maxVolume * (1f - r * r));
+        if (song1 != null)
+        {
+            song1.volume = Mathf.Clamp01(maxVolume * (2 * r - r * r));
+        }
+        if (song2 != null)
+        {
+            song2.volume = Mathf.Clamp01(maxVolume * (1f - r * r));
+        }
     }
 }

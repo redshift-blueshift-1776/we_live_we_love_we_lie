@@ -138,13 +138,22 @@ public class CallableLyricsSyncDisplay : MonoBehaviour
         if (nextLyricTime == 0) {
             nextLyricTime = AudioSettings.dspTime;
         }
+        double lastDspTime = AudioSettings.dspTime;
 
         while (currentLine < lyrics.Count && isAutoPlaying) {
-            double currentTime = AudioSettings.dspTime;
-            double waitTime = nextLyricTime - currentTime;
-
-            if (waitTime > 0)
-                yield return new WaitForSecondsRealtime((float)waitTime);
+            if (AudioListener.pause)
+            {
+                nextLyricTime += AudioSettings.dspTime - lastDspTime;
+                lastDspTime = AudioSettings.dspTime;
+                yield return null;
+                continue;
+            }
+            lastDspTime = AudioSettings.dspTime;
+            if (AudioSettings.dspTime < nextLyricTime)
+            {
+                yield return null;
+                continue;
+            }
 
             UpdateLyricsDisplay();
             UpdateLyricsProgressBar(startLineFill: true);
@@ -168,12 +177,16 @@ public class CallableLyricsSyncDisplay : MonoBehaviour
     }
 
     private void UpdateLyricsProgressBar(bool startLineFill = false) {
-        float percentage = (float)currentLine / (lyrics.Count - 1);
+        float percentage = 0f;
+        if (lyrics.Count > 1)
+        {
+            percentage = (float)currentLine / (lyrics.Count - 1);
+        }
         float barWidth = percentage * originalLyricsBarWidth;
 
         lyricsProgressBarFill.sizeDelta = new Vector2(barWidth, lyricsProgressBarFill.sizeDelta.y);
 
-        if (startLineFill && currentLine < lyrics.Count) {
+        if (startLineFill && lyrics.Count > 1 && currentLine < lyrics.Count) {
             float segmentWidth = originalLyricsBarWidth / (lyrics.Count - 1);
             float offsetX = segmentWidth * currentLine;
 

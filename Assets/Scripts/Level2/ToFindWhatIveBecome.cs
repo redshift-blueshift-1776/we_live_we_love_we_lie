@@ -60,8 +60,14 @@ public class ToFindWhatIveBecome : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        particleObjectConfetti.SetActive(false);
-        transitionScript = transition.GetComponent<Transition>();
+        if (particleObjectConfetti != null)
+        {
+            particleObjectConfetti.SetActive(false);
+        }
+        if (transition != null)
+        {
+            transitionScript = transition.GetComponent<Transition>();
+        }
         startCanvas.SetActive(true);
         gameCanvas.SetActive(false);
         winCanvas.SetActive(false);
@@ -69,7 +75,10 @@ public class ToFindWhatIveBecome : MonoBehaviour
         gameAudio.SetActive(false);
         cam2.SetActive(true);
         cam1.SetActive(false);
-        minimap.SetActive(!disableMinimap);
+        if (minimap != null)
+        {
+            minimap.SetActive(!disableMinimap);
+        }
         gameActive = false;
         timer = 0f;
 
@@ -296,6 +305,14 @@ public class ToFindWhatIveBecome : MonoBehaviour
         timer = 0f;
         carSpeed = (4 * carSpeed + 100f) / 5f;
         gameActive = false;
+        if (player != null)
+        {
+            Player_Movement_Level_2 playerMovement = player.GetComponent<Player_Movement_Level_2>();
+            if (playerMovement != null)
+            {
+                playerMovement.ResetGrappleForNewIteration();
+            }
+        }
         winCanvas.SetActive(true);
         winText.text = $"Iteration {iteration} Complete! Shuffling...";
         int usePostProcessing = PlayerPrefs.GetInt("useVisualEffects", 1);
@@ -316,7 +333,10 @@ public class ToFindWhatIveBecome : MonoBehaviour
         }
         iteration++;
         winCanvas.SetActive(false);
-        particleObjectConfetti.SetActive(false);
+        if (particleObjectConfetti != null)
+        {
+            particleObjectConfetti.SetActive(false);
+        }
     }
 
     public IEnumerator GameWin() {
@@ -366,6 +386,10 @@ public class ToFindWhatIveBecome : MonoBehaviour
     }
 
     public void GameLose() {
+        if (!gameActive)
+        {
+            return;
+        }
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         Scene currentScene = SceneManager.GetActiveScene();

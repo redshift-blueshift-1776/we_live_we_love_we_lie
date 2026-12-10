@@ -10,10 +10,18 @@ public class SpectreGamesIntro : MonoBehaviour
 {
     [SerializeField] private PlayableDirector director;
     [SerializeField] public TMP_Text quoteText;
+    private bool introStarted;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        quoteText.text = "";
+        if (quoteText != null)
+        {
+            quoteText.text = "";
+        }
+        if (director != null && director.state != PlayState.Playing)
+        {
+            director.Play();
+        }
         // StartCoroutine(DoIntro());
     }
 
@@ -85,6 +93,11 @@ public class SpectreGamesIntro : MonoBehaviour
     }
 
     public void StartIntro() {
+        if (introStarted)
+        {
+            return;
+        }
+        introStarted = true;
         StartCoroutine(DoIntro());
     }
 

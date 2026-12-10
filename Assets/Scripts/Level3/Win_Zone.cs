@@ -45,13 +45,12 @@ public class Win_Zone : MonoBehaviour
                 if (foundObject3 != null)
                 {
                     Debug.Log("GameObject '" + "StoryMode" + "' found in the scene.");
+                    nextSceneIndex = 41;
                 }
                 else
                 {
-                    SceneManager.LoadScene(0); // Not in story mode, goes back to the menu page
-                } 
-                nextSceneIndex = 41;
-                // SceneManager.LoadScene(36);
+                    nextSceneIndex = 0; // Not in story mode, goes back to the menu page
+                }
             } else if (sceneID == 16) {
                 nextSceneIndex = 0;
                 // SceneManager.LoadScene(0);
@@ -93,6 +92,14 @@ public class Win_Zone : MonoBehaviour
             } else {
                 nextSceneIndex = 0;
                 // SceneManager.LoadScene(0);
+            }
+            if (player != null)
+            {
+                Player_Movement playerMovement = player.GetComponent<Player_Movement>();
+                if (playerMovement != null && playerMovement.gm != null)
+                {
+                    playerMovement.gm.gameActive = false;
+                }
             }
             GameObject foundObject = GameObject.Find("TransitionCanvas");
             // Check if the foundObject is not null

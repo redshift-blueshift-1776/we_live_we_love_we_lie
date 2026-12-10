@@ -11,11 +11,21 @@ public class Open_Exploration_Collectible : MonoBehaviour
     [SerializeField] public int id;
 
     [SerializeField] public GameObject collectSound;
+    private bool collected;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        if (PlayerPrefs.GetInt("openExplorationCollectibles" + id, 0) == 1)
+        {
+            collected = true;
+            gameObject.SetActive(false);
+            return;
+        }
         gameObject.SetActive(true);
-        collectSound.SetActive(false);
+        if (collectSound != null)
+        {
+            collectSound.SetActive(false);
+        }
     }
 
     // Update is called once per frame
@@ -77,15 +87,26 @@ public class Open_Exploration_Collectible : MonoBehaviour
     }
 
     public void Interact() {
+        if (collected)
+        {
+            return;
+        }
+        collected = true;
         Debug.Log("Interacting");
-        collectSound.SetActive(false);
-        collectSound.SetActive(true);
+        if (collectSound != null)
+        {
+            collectSound.SetActive(false);
+            collectSound.SetActive(true);
+        }
         GameObject foundObject2 = GameObject.Find("Universal_Manager");
         if (foundObject2 != null) {
             Debug.Log("Found Universal_Manager");
             Universal_Manager um = foundObject2.GetComponent<Universal_Manager>();
             PlayerPrefs.SetInt("openExplorationCollectibles" + id, 1);
-            um.openExplorationCollectibles[id] = true;
+            if (um != null && id >= 0 && um.openExplorationCollectibles != null && id < um.openExplorationCollectibles.Length)
+            {
+                um.openExplorationCollectibles[id] = true;
+            }
         } else {
             Debug.Log("No Universal_Manager");
         }

@@ -1406,6 +1406,15 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
         gameCanvas.SetActive(true);
         loadingAudio.SetActive(false);
         gameAudio.SetActive(true);
+        if (beatManager != null && beatManager.audioSource != null)
+        {
+            beatManager.audioSource.Stop();
+            beatManager.StartDspTime = AudioSettings.dspTime + 0.1;
+            if (beatManager.audioSource.clip != null)
+            {
+                beatManager.audioSource.PlayScheduled(beatManager.StartDspTime);
+            }
+        }
         gameActive = true;
         timer = 0f;
         if (levelEditor) {

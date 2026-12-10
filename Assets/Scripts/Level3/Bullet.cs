@@ -12,9 +12,16 @@ public class Bullet : MonoBehaviour
         transform.LookAt(targetPosition);
     }
 
+    private float age;
+
     // Update is called once per frame
     void Update()
     {
         transform.position += transform.forward * speed * Time.deltaTime;
+        age += Time.deltaTime;
+        if (speed > 0f && age > 400f / speed)
+        {
+            Destroy(gameObject);
+        }
     }
 }

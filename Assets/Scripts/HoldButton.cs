@@ -20,6 +20,10 @@ public class HoldButton : MonoBehaviour,
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (MobileSuperCheat.Instance == null)
+        {
+            return;
+        }
         switch (buttonType)
         {
             case ButtonType.Left:
@@ -54,16 +58,48 @@ public class HoldButton : MonoBehaviour,
 
     public void OnPointerUp(PointerEventData eventData)
     {
+        ReleaseButton();
+    }
+
+    void OnDisable()
+    {
+        ReleaseButton();
+    }
+
+    private void ReleaseButton()
+    {
+        if (MobileSuperCheat.Instance == null)
+        {
+            return;
+        }
         switch (buttonType)
         {
             case ButtonType.Left:
+                if (MobileSuperCheat.Instance.horizontal < 0)
+                {
+                    MobileSuperCheat.Instance.horizontal = 0;
+                }
+                break;
+
             case ButtonType.Right:
-                MobileSuperCheat.Instance.horizontal = 0;
+                if (MobileSuperCheat.Instance.horizontal > 0)
+                {
+                    MobileSuperCheat.Instance.horizontal = 0;
+                }
                 break;
 
             case ButtonType.Forward:
+                if (MobileSuperCheat.Instance.vertical > 0)
+                {
+                    MobileSuperCheat.Instance.vertical = 0;
+                }
+                break;
+
             case ButtonType.Backward:
-                MobileSuperCheat.Instance.vertical = 0;
+                if (MobileSuperCheat.Instance.vertical < 0)
+                {
+                    MobileSuperCheat.Instance.vertical = 0;
+                }
                 break;
 
             case ButtonType.Sprint:
