@@ -49,6 +49,10 @@ public class Maze_Generator_Level_8 : MonoBehaviour
         // The walls are labelled Wall_a_b, where a and b are integers.
         // Add all the walls into a list.
         walls = new List<GameObject>();
+        if (removedWalls == null)
+        {
+            removedWalls = new List<GameObject>();
+        }
         foreach (Transform child in transform)
         {
             if (child.name.StartsWith("Wall_"))
@@ -66,12 +70,19 @@ public class Maze_Generator_Level_8 : MonoBehaviour
     }
 
     public void GenerateGraph() {
+        if (walls == null)
+        {
+            walls = new List<GameObject>();
+        }
         foreach (Transform child in transform)
         {
             if (child.name.StartsWith("Wall_"))
             {
                 child.gameObject.SetActive(true);
-                walls.Add(child.gameObject);
+                if (!walls.Contains(child.gameObject))
+                {
+                    walls.Add(child.gameObject);
+                }
             }
         }
         // Create a weighted undirected graph representing the grid. Add each grid space as a vertex.

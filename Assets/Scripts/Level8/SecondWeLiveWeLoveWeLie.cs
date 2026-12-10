@@ -106,7 +106,10 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
         timer = 0f;
 
         beatManager = BeatManager.Instance;
-        dspStartTime = beatManager.StartDspTime;
+        if (beatManager != null)
+        {
+            dspStartTime = beatManager.StartDspTime;
+        }
 
         Debug.Log(SPAWN_LEAD_TIME);
         // secondsPerBeat = (float)beatManager.secondsPerBeat;
@@ -118,7 +121,16 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
 
     private string ResolveCustomMapPath()
     {
-        // 1) Explicit customMapPath (if set and exists)
+        // The exact file the player picked in SelectMapMenu (PLAY button).
+        // This must win over the scene's hardcoded customMapPath and over
+        // the by-song scan below, otherwise a different map for the same
+        // song can be loaded than the one the player selected.
+        string selectedMapPath = PlayerPrefs.GetString("SelectedMapPath", "");
+        if (!string.IsNullOrEmpty(selectedMapPath) && File.Exists(selectedMapPath))
+        {
+            return selectedMapPath;
+        }
+        // Explicit customMapPath (if set and exists)
         if (!string.IsNullOrEmpty(customMapPath))
         {
             string direct = Path.Combine(Application.persistentDataPath, customMapPath);
@@ -128,7 +140,7 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
             if (File.Exists(customMapPath))
                 return customMapPath;
         }
-        // 2) Lookup by PlayerPrefs SelectedSong (matches LevelEditorScene.cs:61)
+        // Lookup by PlayerPrefs SelectedSong (matches LevelEditorScene.cs:61)
         if (resolveCustomMapBySelectedSong)
         {
             string selected = PlayerPrefs.GetString("SelectedSong", "");
@@ -256,7 +268,7 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
                     x = UnityEngine.Random.Range(-2, 3);
                     y = UnityEngine.Random.Range(-2, 3);
                 }
-                notes.Add($"{beat},{x},{y}");
+                notes.Add(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2}", beat, x, y));
                 if (beat > maxBeat) maxBeat = Mathf.RoundToInt(beat);
             }
             // Dynamic duration: last beat -> seconds + buffer (instead of fixed 192f)
@@ -301,7 +313,13 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
                 // No timeout: editor stays active until user saves. Keep score display for debugging.
                 scoreGame.text = "Score: " + score + " (EDITOR - ESC to save, S+R to stop)";
 
-                if (Input.GetKey(KeyCode.S) && Input.GetKey(KeyCode.R)) {
+                if (scmm != null && Input.GetKey(KeyCode.S) && Input.GetKey(KeyCode.R))
+                {
+                    scmm.StopRecording();
+                }
+
+                if (scmm != null && Input.GetKeyDown(KeyCode.Escape))
+                {
                     scmm.StopRecording();
                 }
             } else {

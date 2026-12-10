@@ -12,12 +12,21 @@ public class EditorNote : MonoBehaviour
     void Start()
     {
         rend = GetComponent<Renderer>();
-        originalColor = rend.material.color;
+        if (rend != null)
+        {
+            originalColor = rend.material.color;
+        }
     }
 
     public void SetSelected(bool sel)
     {
-        if (rend == null) rend = GetComponent<Renderer>();
-        rend.material.color = sel ? Color.yellow : originalColor;
+        if (rend == null)
+        {
+            rend = GetComponent<Renderer>();
+        }
+        if (rend != null)
+        {
+            rend.material.color = sel ? Color.yellow : originalColor;
+        }
     }
 }

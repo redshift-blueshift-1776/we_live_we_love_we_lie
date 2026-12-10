@@ -66,7 +66,7 @@ public class LevelEditorScene : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKey(KeyCode.Escape))
+        if (Input.GetKeyDown(KeyCode.Escape))
         {
             SaveMap();
         }

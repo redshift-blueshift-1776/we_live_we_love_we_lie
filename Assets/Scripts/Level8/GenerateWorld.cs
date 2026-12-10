@@ -57,11 +57,14 @@ public class GenerateWorld : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        useEffect = PlayerPrefs.GetInt("useVisualEffects", 0);
+        useEffect = PlayerPrefs.GetInt("useVisualEffects", 1);
 
         if (gameManager != null) gm = gameManager.GetComponent<SecondWeLiveWeLoveWeLie>();
         if (gm == null) gm = FindFirstObjectByType<SecondWeLiveWeLoveWeLie>();
-        nextChangeTime = BeatManager.Instance.GetNextBeatTime();
+        if (BeatManager.Instance != null)
+        {
+            nextChangeTime = BeatManager.Instance.GetNextBeatTime();
+        }
         secondsPerBeat = 60.0 / 145.0 / 4.0;
         Debug.Log(secondsPerBeat);
         phase = 0;
@@ -117,16 +120,22 @@ public class GenerateWorld : MonoBehaviour
         }
         else
         {
-            // Story mode: original phrasing
-            if (currentBeat - initialBeat == 32) {
-                if (!doingStuff) {
+            // Story mode: use >= with a phase check instead of == so a frame
+            // hitch (or the 10fps super-low-detail mode) cannot skip the exact
+            // beat number and leave the player permanently stationary.
+            if (phase == 0 && currentBeat - initialBeat >= 32)
+            {
+                if (!doingStuff)
+                {
                     Debug.Log("calling coroutine MoveThings() on currentBeat - initialBeat == 32");
                     StartCoroutine(MoveThings());
                     doingStuff = true;
                 }
             }
-            if (currentBeat - initialBeat == 48) {
-                if (!doingStuff) {
+            if (phase == 1 && currentBeat - initialBeat >= 48)
+            {
+                if (!doingStuff)
+                {
                     Debug.Log("calling coroutine MoveThings() on currentBeat - initialBeat == 48");
                     StartCoroutine(MoveThings());
                     doingStuff = true;
@@ -137,14 +146,19 @@ public class GenerateWorld : MonoBehaviour
             // Custom levels are a void - skip story visuals (rings / A Place Called Home)
             if (!customLevel)
             {
-                if (!generatedSquareRings && player.transform.position.z > 5000)
+                // Refresh the preference so toggling low detail before the
+                // rings spawn is honoured. 0 = low detail: no decorative
+                // spawning at all, matching the pillar gate in Start().
+                useEffect = PlayerPrefs.GetInt("useVisualEffects", 1);
+
+                if (useEffect != 0 && !generatedSquareRings && player.transform.position.z > 5000)
                 {
                     generatedSquareRings = true;
                     StartCoroutine(GenerateAPlaceCalledHome());
                     StartCoroutine(GenerateSquareRings());
                 }
 
-                if (player.transform.position.z > 10000)
+                if (useEffect != 0 && generatedSquareRings && SquareRingsReference != null && player.transform.position.z > 10000)
                 {
                     foreach (Transform ring in SquareRingsReference.transform)
                     {

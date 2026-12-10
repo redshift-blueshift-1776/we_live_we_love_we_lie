@@ -79,6 +79,10 @@ public class SimpleCustomMapMaker : MonoBehaviour
 
     public void StopRecording()
     {
+        if (!recording)
+        {
+            return;
+        }
         recording = false;
         doneRecording = true;
 

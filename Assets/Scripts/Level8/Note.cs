@@ -97,7 +97,17 @@ public class Note : MonoBehaviour
     public void OnTriggerEnter(Collider c)
     {
         if (c.gameObject.name == "RealLaser")
+        {
             hitNote();
+        }
+    }
+
+    public void OnTriggerStay(Collider c)
+    {
+        if (c.gameObject.name == "RealLaser")
+        {
+            hitNote();
+        }
     }
 
     public void hitNote()

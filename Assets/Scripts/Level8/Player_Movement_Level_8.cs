@@ -96,7 +96,6 @@ public class Player_Movement_Level_8 : MonoBehaviour
                 cam.transform.localEulerAngles = new Vector3(270, 0, 0);
             }
         }
-        gameObject.transform.Rotate(0, rotX, 0);
     }
 
     void interactRaycast() {
