@@ -1328,6 +1328,16 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
             notes.AddRange(SonicBlasterPattern(480, 0f, 0f, 0f));
             notes.AddRange(SpectrePattern(512, 0f, 0f, 0f));
 
+            notes.Add("-570,0,-5");
+            notes.Add("-570,0,-4");
+            notes.Add("-570,0,-3");
+            notes.Add("-570,0,-2");
+            notes.Add("-570,0,-1");
+            notes.Add("-570,2,-3");
+            notes.Add("-570,1,-2");
+            notes.Add("-570,-2,-3");
+            notes.Add("-570,-1,-2");
+
             int[] times = {
                 582,
                 584,
@@ -1368,7 +1378,7 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
                 816+ 128
             };
 
-            notes.AddRange(randomScatter(times,2));
+            notes.AddRange(randomScatter(times,1));
 
             notes.AddRange(YellowClockPattern(704 + 256, 0f, 0f, 0f));
             notes.AddRange(YellowClockPattern(704 + 256 + 64, 0f, 0f, 0f));
@@ -1377,8 +1387,8 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
             notes.AddRange(SpectrePattern(704 + 256 + 64 + 64 + 16 + 32, 0f, 0f, 0f));
             notes.AddRange(YellowClockPattern(704 + 256 + 64 + 64 + 16 + 64, 0f, 0f, 0f));
             notes.AddRange(SonicBlasterPattern(704 + 256 + 64 + 64 + 16 + 128, 2f, 0f, 0f));
-            notes.AddRange(SonicBlasterPattern(704 + 256 + 64 + 64 + 16 + 128 + 32, 0f, -1f, 0f));
-            notes.AddRange(SonicBlasterPattern(704 + 256 + 64 + 64 + 16 + 128 + 64, 2f, 0f, 0f));
+            notes.AddRange(SonicBlasterPattern(704 + 256 + 64 + 64 + 16 + 128 + 32, -2f, -1f, 0f));
+            notes.AddRange(SonicBlasterPattern(704 + 256 + 64 + 64 + 16 + 128 + 64, 1f, 0f, 0f));
             notes.AddRange(SonicBlasterPattern(704 + 256 + 64 + 64 + 16 + 128 + 32 + 64, 0f, -1f, 0f));
             notes.AddRange(YellowClockPattern(1360, 0f, 0f, 0f));
             notes.AddRange(YellowClockPattern(1360 + 64, 0f, -1f, 0f));

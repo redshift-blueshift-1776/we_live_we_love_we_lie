@@ -54,12 +54,17 @@ public class GenerateWorld : MonoBehaviour
     public bool customLevel;
 
     public bool generatedSquareRings = false;
+
+    [SerializeField] private GameObject trainStation;
+    [SerializeField] private GameObject dancers;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        useEffect = PlayerPrefs.GetInt("useVisualEffects", 1);
+        useEffect = PlayerPrefs.GetInt("useVisualEffects", 0);
 
-        if (gameManager != null) gm = gameManager.GetComponent<SecondWeLiveWeLoveWeLie>();
+        if (gameManager != null) {
+            gm = gameManager.GetComponent<SecondWeLiveWeLoveWeLie>();
+        }
         if (gm == null) gm = FindFirstObjectByType<SecondWeLiveWeLoveWeLie>();
         if (BeatManager.Instance != null)
         {
@@ -71,17 +76,24 @@ public class GenerateWorld : MonoBehaviour
         doingStuff = false;
         customLevel = gm != null ? gm.customLevel : false;
         generatedSquareRings = false;
+
+        trainStation.SetActive(false);
+        dancers.SetActive(false);
         // Custom levels should be a void - no story visuals, just forward movement.
         // Only generate story pillars/rings when not custom.
         if (!customLevel && useEffect != 0) {
             GenerateLevel1();
+            trainStation.SetActive(true);
+            dancers.SetActive(true);
         }
     }
 
     // Update is called once per frame
     void Update()
     {
-        if (gm == null) gm = FindFirstObjectByType<SecondWeLiveWeLoveWeLie>();
+        if (gm == null) {
+            gm = FindFirstObjectByType<SecondWeLiveWeLoveWeLie>();
+        }
         if (gm == null || !gm.gameActive) return;
         if (BeatManager.Instance == null || BeatManager.Instance.audioSource == null || !BeatManager.Instance.audioSource.isPlaying)
         {

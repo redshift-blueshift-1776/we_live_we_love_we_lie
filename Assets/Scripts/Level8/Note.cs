@@ -14,6 +14,7 @@ public class Note : MonoBehaviour
 
     [SerializeField] public GameObject hitSound;
     [SerializeField] public GameObject wrongSound;
+    [SerializeField] private GameObject noteParticleSystem;
 
     public bool noteHit;
 
@@ -29,6 +30,10 @@ public class Note : MonoBehaviour
         noteHit = false;
         hitSound.SetActive(false);
         wrongSound.SetActive(false);
+        if (noteParticleSystem != null)
+        {
+            noteParticleSystem.SetActive(false);
+        }
 
         beatManager = BeatManager.Instance;
         noteStartTime = beatManager.StartDspTime + delay;
@@ -36,8 +41,9 @@ public class Note : MonoBehaviour
 
     void Update()
     {
-        if (!gm.gameActive)
+        if (!gm.gameActive) {
             return;
+        }
 
         // Get current song time in seconds, synced to audio playback
         double songTime = AudioSettings.dspTime - beatManager.StartDspTime;
@@ -118,14 +124,23 @@ public class Note : MonoBehaviour
         double songTime = AudioSettings.dspTime - beatManager.StartDspTime;
 
         // Ignore hits that come before note appears
-        if (songTime < delay)
+        if (songTime < delay) {
             return;
+        }
 
         noteHit = true;
 
         if (realNote)
         {
             hitSound.SetActive(true);
+            if (noteParticleSystem != null)
+            {
+                int useEffect = PlayerPrefs.GetInt("useVisualEffects", 0);
+                if (useEffect > 0)
+                {
+                    noteParticleSystem.SetActive(true);
+                }
+            }
 
             // Compute accuracy based on distance from note center
             double noteCenter = delay + duration / 2f;

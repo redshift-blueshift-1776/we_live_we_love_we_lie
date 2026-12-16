@@ -71,6 +71,10 @@ public class Player_Movement_Level_8 : MonoBehaviour
 
     void Update()
     {
+        if (gm == null)
+        {
+            return;
+        }
         if (gm.gameActive) {
             interactRaycast();
             rotationHelper();
