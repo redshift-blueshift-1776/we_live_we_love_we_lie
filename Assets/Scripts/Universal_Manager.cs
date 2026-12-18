@@ -292,6 +292,22 @@ public class Universal_Manager : MonoBehaviour
             Debug.Log("Master volume: " + volumeUp);
         }
 
+        // Mouse sensitivity down/up (same 0.25-5 range as the Level 5 sliders)
+        if (Input.GetKeyDown(KeyCode.Minus))
+        {
+            float sensitivityDown = Mathf.Clamp(PlayerPrefs.GetFloat("MouseSensitivity", 2.5f) - 0.25f, 0.25f, 5f);
+            PlayerPrefs.SetFloat("MouseSensitivity", sensitivityDown);
+            PlayerPrefs.Save();
+            Debug.Log("Mouse sensitivity: " + sensitivityDown);
+        }
+        if (Input.GetKeyDown(KeyCode.Equals))
+        {
+            float sensitivityUp = Mathf.Clamp(PlayerPrefs.GetFloat("MouseSensitivity", 2.5f) + 0.25f, 0.25f, 5f);
+            PlayerPrefs.SetFloat("MouseSensitivity", sensitivityUp);
+            PlayerPrefs.Save();
+            Debug.Log("Mouse sensitivity: " + sensitivityUp);
+        }
+
         // Show Cursor
         if (CheatCombo(KeyCode.C, KeyCode.V))
         {

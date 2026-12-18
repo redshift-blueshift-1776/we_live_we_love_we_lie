@@ -32,6 +32,7 @@ public class Player_Movement_Level_2 : MonoBehaviour
 
 
     private float interactDistance = 5f;
+    private float collectBufferUntil;
 
     private float defaultFieldOfView;
     private float fieldOfViewMultiplier = 1.18f;
@@ -161,7 +162,7 @@ public class Player_Movement_Level_2 : MonoBehaviour
         // set the skin width appropriately according to Unity documentation: https://docs.unity3d.com/Manual/class-CharacterController.html
         // controller.skinWidth = 0.1f * controller.radius;
         // maxSpeed = Player_Movement.basePlayerSpeed * Player_Movement.speedUp;
-        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 1.0f);
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         if (crosshair != null) {
             crosshair.SetActive(true);
         }
@@ -219,8 +220,8 @@ public class Player_Movement_Level_2 : MonoBehaviour
             // horizontalMovementHelper();
             // move player
             // controller.Move(playerVelocity * Time.deltaTime);
-            interactRaycast();
             rotationHelper();
+            interactRaycast();
             HandleGrapple();
         }
         if (isGameActive) {
@@ -402,6 +403,7 @@ public class Player_Movement_Level_2 : MonoBehaviour
 
 
     void rotationHelper() {
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         // Rotates the camera and character object
         float rotX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float rotY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
@@ -441,6 +443,7 @@ public class Player_Movement_Level_2 : MonoBehaviour
     public void SetMouseSensitivity(float sensitivity) {
         mouseSensitivity = sensitivity;
         PlayerPrefs.SetFloat("MouseSensitivity", sensitivity); // Save to PlayerPrefs
+        PlayerPrefs.Save();
     }
 
     void OnTriggerEnter(Collider hit) {
@@ -452,37 +455,13 @@ public class Player_Movement_Level_2 : MonoBehaviour
     }
 
     void interactRaycast() {
-        RaycastHit hit;
         var cam = CachedMainCamera;
         if (cam == null) {
             return;
         }
         Vector3 origin = cam.transform.position;
         Vector3 dir = cam.transform.forward;
-        float radius = 0.05f;
-        if (Physics.SphereCast(origin, radius, dir, out hit, interactDistance)) {
-            bool foundSomething = false;
-            Collectible interactableObject = hit.collider.gameObject.GetComponent<Collectible>();
-            if (interactableObject != null) {
-                foundSomething = true;
-                // Debug.Log("Raycase");
-                if (Input.GetKeyDown(pushKey)) {
-                    interactableObject.Interact();
-                }
-            }
-            if (foundSomething) {
-                if (crosshair != null) crosshair.SetActive(false);
-                if (bigCrosshair != null) bigCrosshair.SetActive(true);
-            } else {
-                if (crosshair != null) crosshair.SetActive(true);
-                if (bigCrosshair != null) bigCrosshair.SetActive(false);
-            }
-        } else {
-            if (crosshair != null) crosshair.SetActive(true);
-            if (bigCrosshair != null) bigCrosshair.SetActive(false);
-        }
-        if (Physics.Raycast(origin, dir, out hit, grappleDistance)) {
-            // Debug.Log("Raycase Grapple");
+        if (Physics.Raycast(origin, dir, out RaycastHit grappleHit, grappleDistance)) {
             if (crosshair != null)
             {
                 if (grappleUnlocked && !banGrapple) {
@@ -493,6 +472,54 @@ public class Player_Movement_Level_2 : MonoBehaviour
             }
         } else {
             if (crosshair != null) crosshair.transform.localRotation = Quaternion.Euler(0, 0, 0);
+        }
+
+        float radius = 0.15f;
+        Collectible interactableObject = null;
+        RaycastHit[] hits = Physics.SphereCastAll(origin, radius, dir, interactDistance);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        float solidBlockDistance = float.MaxValue;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collectible hitCollectible = hits[i].collider.GetComponentInParent<Collectible>();
+            if (hitCollectible != null)
+            {
+                if (hits[i].distance <= solidBlockDistance + 0.5f)
+                {
+                    interactableObject = hitCollectible;
+                }
+                break;
+            }
+            if (!hits[i].collider.isTrigger && solidBlockDistance == float.MaxValue)
+            {
+                solidBlockDistance = hits[i].distance;
+            }
+        }
+        if (interactableObject == null)
+        {
+            Collider[] overlaps = Physics.OverlapSphere(origin, 1f);
+            for (int i = 0; i < overlaps.Length; i++)
+            {
+                Collectible overlapCollectible = overlaps[i].GetComponentInParent<Collectible>();
+                if (overlapCollectible != null)
+                {
+                    interactableObject = overlapCollectible;
+                    break;
+                }
+            }
+        }
+        if (Input.GetKeyDown(pushKey))
+        {
+            collectBufferUntil = Time.unscaledTime + 0.25f;
+        }
+        if (interactableObject != null) {
+            if (Input.GetKey(pushKey) || Time.unscaledTime < collectBufferUntil) {
+                interactableObject.Interact();
+                collectBufferUntil = 0f;
+            }
+            if (crosshair != null) crosshair.SetActive(false);
+            if (bigCrosshair != null) bigCrosshair.SetActive(true);
+        } else {
             if (crosshair != null) crosshair.SetActive(true);
             if (bigCrosshair != null) bigCrosshair.SetActive(false);
         }

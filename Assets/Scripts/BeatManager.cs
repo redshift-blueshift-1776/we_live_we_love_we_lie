@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class BeatManager : MonoBehaviour {
     public static BeatManager Instance;
@@ -14,12 +15,22 @@ public class BeatManager : MonoBehaviour {
 
     private static double sharedStartDspTime;
     private static bool sharedStartDspTimeSet;
+    private static bool sharedResetHooked;
 
     void Awake() {
         if (Instance == null || !Instance.enabled)
         {
             Instance = this;
         }
+        if (!sharedResetHooked)
+        {
+            sharedResetHooked = true;
+            SceneManager.sceneLoaded += OnSceneLoadedResetShared;
+        }
+    }
+
+    private static void OnSceneLoadedResetShared(Scene scene, LoadSceneMode mode)
+    {
         sharedStartDspTimeSet = false;
     }
 
@@ -41,7 +52,7 @@ public class BeatManager : MonoBehaviour {
     {
         if (!sharedStartDspTimeSet)
         {
-            sharedStartDspTime = AudioSettings.dspTime + 0.1;
+            sharedStartDspTime = AudioSettings.dspTime + 0.25;
             sharedStartDspTimeSet = true;
         }
         return sharedStartDspTime;
@@ -56,9 +67,18 @@ public class BeatManager : MonoBehaviour {
         {
             return StartDspTime;
         }
-        double timeSinceStart = AudioSettings.dspTime - StartDspTime;
-        int beatsPassed = Mathf.FloorToInt((float)(timeSinceStart / secondsPerBeat));
-        return StartDspTime + (beatsPassed + 1) * secondsPerBeat;
+        double songTime = GetSongTime();
+        double nextBeatSongTime = (Mathf.FloorToInt((float)(songTime / secondsPerBeat)) + 1) * secondsPerBeat;
+        return AudioSettings.dspTime + (nextBeatSongTime - songTime);
+    }
+
+    public double GetSongTime()
+    {
+        if (audioSource != null && (audioSource.isPlaying || audioSource.time > 0f))
+        {
+            return audioSource.time;
+        }
+        return AudioSettings.dspTime - StartDspTime;
     }
 
     public int GetCurrentBeatNumber() {
@@ -66,8 +86,11 @@ public class BeatManager : MonoBehaviour {
         {
             return 0;
         }
-        double elapsed = AudioSettings.dspTime - StartDspTime;
-        if (elapsed <= 0) return 0; // Audio hasn't started yet
+        double elapsed = GetSongTime();
+        if (elapsed <= 0)
+        {
+            return 0; // Audio hasn't started yet
+        }
         return (int) Mathf.Clamp(Mathf.FloorToInt((float)(elapsed / secondsPerBeat)), 0f, Mathf.Infinity);
     }
 }

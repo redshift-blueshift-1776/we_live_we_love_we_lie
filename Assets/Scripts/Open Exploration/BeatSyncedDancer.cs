@@ -29,6 +29,7 @@ public class BeatSyncedLegacyDancer : MonoBehaviour
         if (beatManager == null)
         {
             Destroy(gameObject);
+            return;
         }
 
         SetDance(currentDance);
@@ -38,14 +39,12 @@ public class BeatSyncedLegacyDancer : MonoBehaviour
 
     void Update()
     {
-        double elapsed = AudioSettings.dspTime - beatManager.StartDspTime;
-        if (elapsed < 0)
+        if (beatManager == null)
         {
             return;
         }
-        
-        int currentBeat = Mathf.FloorToInt(
-            (float)(elapsed / beatManager.secondsPerBeat));
+
+        int currentBeat = beatManager.GetCurrentBeatNumber();
 
         if (currentBeat != lastBeat)
         {
@@ -56,10 +55,18 @@ public class BeatSyncedLegacyDancer : MonoBehaviour
 
     void OnBeat(int beatNumber)
     {
+        if (beatsPerLoop <= 0 || dances == null || dances.Length == 0 || currentDance < 0 || currentDance >= dances.Length)
+        {
+            return;
+        }
         int beatInDance = beatNumber % beatsPerLoop;
         float normalizedTime = (float)beatInDance / beatsPerLoop;
 
         AnimationClip clip = dances[currentDance];
+        if (clip == null || animationComponent == null || animationComponent[clip.name] == null)
+        {
+            return;
+        }
         float clipTime = normalizedTime * clip.length;
 
         animationComponent[clip.name].time = clipTime;
@@ -69,6 +76,10 @@ public class BeatSyncedLegacyDancer : MonoBehaviour
     
     public void SetDance(int index)
     {
+        if (dances == null || dances.Length == 0 || animationComponent == null)
+        {
+            return;
+        }
         currentDance = Mathf.Clamp(index, 0, dances.Length - 1);
 
         animationComponent.Stop();

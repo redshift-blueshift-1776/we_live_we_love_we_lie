@@ -349,6 +349,10 @@ public class NPC_Open_Exploration : MonoBehaviour
         {
             cc.enabled = false;
         }
+        if (player != null && player.TryGetComponent<Player_Movement_Open_Exploration>(out var frozenPlayerMovement))
+        {
+            frozenPlayerMovement.ResetMomentum();
+        }
 
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
@@ -364,6 +368,7 @@ public class NPC_Open_Exploration : MonoBehaviour
         if (player != null && player.TryGetComponent<Player_Movement_Open_Exploration>(out var playerMovement))
         {
             playerMovement.movementLocked = false;
+            playerMovement.ResetMomentum();
         }
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;

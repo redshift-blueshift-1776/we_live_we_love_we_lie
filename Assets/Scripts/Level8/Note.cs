@@ -46,7 +46,7 @@ public class Note : MonoBehaviour
         }
 
         // Get current song time in seconds, synced to audio playback
-        double songTime = AudioSettings.dspTime - beatManager.StartDspTime;
+        double songTime = beatManager.GetSongTime();
         double timeSinceNoteStart = songTime - delay;
 
         // Hide the mesh if already hit
@@ -121,7 +121,7 @@ public class Note : MonoBehaviour
         if (noteHit) {
             return;
         }
-        double songTime = AudioSettings.dspTime - beatManager.StartDspTime;
+        double songTime = beatManager.GetSongTime();
 
         // Ignore hits that come before note appears
         if (songTime < delay) {

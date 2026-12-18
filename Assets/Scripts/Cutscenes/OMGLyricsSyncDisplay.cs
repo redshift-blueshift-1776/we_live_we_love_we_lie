@@ -36,6 +36,9 @@ public class OMGLyricsSyncDisplay : MonoBehaviour
     // private AudioSource audioSource;
     private int currentLine = 0;
     private float secondsPerBeat;
+    private double pausedAccumulated;
+    private double lastDspTime;
+    private bool lastDspValid;
 
 
     // Start is called before the first frame update
@@ -95,7 +98,15 @@ public class OMGLyricsSyncDisplay : MonoBehaviour
             return;
         }
 
-        double songTime = AudioSettings.dspTime - Level2to3Cutscene.dspStartTime;
+        double nowDsp = AudioSettings.dspTime;
+        if (lastDspValid && AudioListener.pause)
+        {
+            pausedAccumulated += nowDsp - lastDspTime;
+        }
+        lastDspTime = nowDsp;
+        lastDspValid = true;
+
+        double songTime = nowDsp - Level2to3Cutscene.dspStartTime - pausedAccumulated;
 
         if (songTime < 0)
         {

@@ -92,7 +92,7 @@ public class Player_Movement : MonoBehaviour
         }
         
         fastFieldOfView = defaultFieldOfView * fieldOfViewMultiplier;
-        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 1.0f);
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         if (crosshair != null) crosshair.SetActive(true);
         if (bigCrosshair != null) bigCrosshair.SetActive(false);
         if (mainCamera != null) mainCamera.SetActive(true);
@@ -242,6 +242,7 @@ public class Player_Movement : MonoBehaviour
 
 
     void rotationHelper() {
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         // Rotates the camera and character object
         float rotX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float rotY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
@@ -265,7 +266,6 @@ public class Player_Movement : MonoBehaviour
                 cam.transform.localEulerAngles = new Vector3(270, 0, 0);
             }
         }
-        gameObject.transform.Rotate(0, rotX, 0);
     }
 
     void interactRaycast() {
@@ -324,5 +324,6 @@ public class Player_Movement : MonoBehaviour
     public void SetMouseSensitivity(float sensitivity) {
         mouseSensitivity = sensitivity;
         PlayerPrefs.SetFloat("MouseSensitivity", sensitivity); // Save to PlayerPrefs
+        PlayerPrefs.Save();
     }
 }

@@ -15,6 +15,7 @@ public class Collectible : MonoBehaviour
     [SerializeField] public GameObject collectSound;
 
     [SerializeField] public GameObject particleObject;
+    private bool collected;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Awake()
     {
@@ -52,7 +53,12 @@ public class Collectible : MonoBehaviour
         if (particleObject != null && usePostProcessing != 0) {
             particleObject.SetActive(true);
         }
-        if (gm == null) { Debug.LogWarning("Collectible.collect: gm is null"); yield break; }
+        if (gm == null)
+        {
+            Debug.LogWarning("Collectible.collect: gm is null");
+            collected = false;
+            yield break;
+        }
         int oldUsingAlternate = gm.usingAlternate;
         float duration = 2f;
         float elapsed = 0f;
@@ -74,11 +80,17 @@ public class Collectible : MonoBehaviour
             gameObject.SetActive(false);
         } else if (gm.usingAlternate == oldUsingAlternate) {
             transform.position = transform.position + new Vector3(0,-1000,0);
+            collected = false;
             if (collectSound != null) collectSound.SetActive(false);
         }
     }
 
     public void Interact() {
+        if (collected)
+        {
+            return;
+        }
+        collected = true;
         Debug.Log("Interacting");
         if (collectSound != null)
         {

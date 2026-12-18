@@ -64,7 +64,7 @@ public class Player_Movement_Level_8 : MonoBehaviour
     {
         gm = gameManager.GetComponent<SecondWeLiveWeLoveWeLie>();
         jumpVelocity = Mathf.Sqrt(-2 * gravityValue * jumpHeight);
-        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 1.0f);
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         laser.SetActive(false);
         fakeLaser.SetActive(false);
     }
@@ -79,9 +79,21 @@ public class Player_Movement_Level_8 : MonoBehaviour
             interactRaycast();
             rotationHelper();
         }
+        else
+        {
+            if (laser != null)
+            {
+                laser.SetActive(false);
+            }
+            if (fakeLaser != null)
+            {
+                fakeLaser.SetActive(false);
+            }
+        }
     }
 
     void rotationHelper() {
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         // Rotates the camera and character object
         float rotX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float rotY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
@@ -103,7 +115,7 @@ public class Player_Movement_Level_8 : MonoBehaviour
     }
 
     void interactRaycast() {
-        if (Input.GetKey(mainKey) || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.D)) {
+        if (Application.isFocused && (Input.GetKey(mainKey) || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.D))) {
             // Raycast and see if we hit a note block
             // If so, change the size of the laser to be enough to hit the note block, but not
             // too large so that it hits another one.
@@ -124,5 +136,6 @@ public class Player_Movement_Level_8 : MonoBehaviour
     public void SetMouseSensitivity(float sensitivity) {
         mouseSensitivity = sensitivity;
         PlayerPrefs.SetFloat("MouseSensitivity", sensitivity); // Save to PlayerPrefs
+        PlayerPrefs.Save();
     }
 }

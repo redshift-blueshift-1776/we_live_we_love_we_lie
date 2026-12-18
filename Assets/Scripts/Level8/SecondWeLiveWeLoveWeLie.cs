@@ -1012,7 +1012,7 @@ public class SecondWeLiveWeLoveWeLie : MonoBehaviour
             newNoteScript.duration = 32f * (float)secondsPerBeat;
 
             // set delay relative to current timer
-            newNoteScript.delay = (float)timer + 4f * (float)secondsPerBeat; 
+            newNoteScript.delay = (float)beatManager.GetSongTime() + 4f * (float)secondsPerBeat;
             newNoteScript.realNote = isReal;
         }
     }

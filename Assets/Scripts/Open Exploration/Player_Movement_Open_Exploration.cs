@@ -128,7 +128,7 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
             defaultFieldOfView = 60f;
         }
         fastFieldOfView = defaultFieldOfView * fieldOfViewMultiplier;
-        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 1.0f);
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
         crosshair.SetActive(true);
@@ -152,8 +152,8 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
 
             jumpHelper();
 
-            interactRaycast();
             rotationHelper();
+            interactRaycast();
             timeSinceLastKick += Time.deltaTime;
 
             if (Input.GetKeyDown(KeyCode.R)) {
@@ -162,11 +162,10 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
         }
         else if (vehicle == OpenExplorationVehicle.Scooter)
         {
-            crosshair.SetActive(false);
-            bigCrosshair.SetActive(false);
             if (!controller.enabled || movementLocked) {
                 return;
             }
+            interactRaycast();
             isGroundedScooter = Physics.Raycast(transform.position, Vector3.down, groundCheckDistance, ~0);
             if (controller.isGrounded) {
                 isGroundedScooter = true;
@@ -227,6 +226,13 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
         {
             MovePlayer();
         }
+    }
+
+    public void ResetMomentum()
+    {
+        playerVelocity = Vector3.zero;
+        velocityScooter = Vector3.zero;
+        currentSpeed = 0f;
     }
 
     private void Respawn()
@@ -510,6 +516,7 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
 
 
     void rotationHelper() {
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         // Rotates the camera and character object
         float rotX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float rotY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
@@ -537,12 +544,12 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
 
     private Door currentDoor = null;
     private Open_Exploration_Collectible currentCollectible = null;
+    private float collectBufferUntil;
 
     public Open_Exploration_Scooter currentScooter = null;
 
     void interactRaycast()
     {
-        RaycastHit hit;
         var cam = CachedMainCamera;
         if (cam == null) return;
         Vector3 origin = cam.transform.position;
@@ -552,12 +559,42 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
         Open_Exploration_Scooter scooter = null;
         bool didInteract = false;
 
-        float radius = 0.05f;
-        if (Physics.SphereCast(origin, radius, dir, out hit, interactDistance))
+        float radius = 0.15f;
+        RaycastHit[] hits = Physics.SphereCastAll(origin, radius, dir, interactDistance);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        float solidBlockDistance = float.MaxValue;
+        for (int i = 0; i < hits.Length; i++)
         {
-            newDoor = hit.collider.GetComponent<Door>();
-            collectible = hit.collider.GetComponent<Open_Exploration_Collectible>();
-            scooter = hit.collider.GetComponent<Open_Exploration_Scooter>();
+            Door hitDoor = hits[i].collider.GetComponentInParent<Door>();
+            Open_Exploration_Collectible hitCollectible = hits[i].collider.GetComponentInParent<Open_Exploration_Collectible>();
+            Open_Exploration_Scooter hitScooter = hits[i].collider.GetComponentInParent<Open_Exploration_Scooter>();
+            if (hitDoor != null || hitCollectible != null || hitScooter != null)
+            {
+                if (hits[i].distance <= solidBlockDistance + 0.5f)
+                {
+                    newDoor = hitDoor;
+                    collectible = hitCollectible;
+                    scooter = hitScooter;
+                }
+                break;
+            }
+            if (!hits[i].collider.isTrigger && solidBlockDistance == float.MaxValue)
+            {
+                solidBlockDistance = hits[i].distance;
+            }
+        }
+        if (newDoor == null && collectible == null && scooter == null)
+        {
+            Collider[] overlaps = Physics.OverlapSphere(origin, 1f);
+            for (int i = 0; i < overlaps.Length; i++)
+            {
+                Open_Exploration_Collectible overlapCollectible = overlaps[i].GetComponentInParent<Open_Exploration_Collectible>();
+                if (overlapCollectible != null)
+                {
+                    collectible = overlapCollectible;
+                    break;
+                }
+            }
         }
 
         // Only update state if changed
@@ -651,13 +688,14 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
 
             if (!didInteract)
             {
-                if (Input.GetKeyDown(pushKey))
+                if (Input.GetKeyDown(pushKey) || Input.GetKeyDown(pullKey))
+                {
+                    collectBufferUntil = Time.unscaledTime + 0.25f;
+                }
+                if (Input.GetKey(pushKey) || Input.GetKey(pullKey) || Time.unscaledTime < collectBufferUntil)
                 {
                     currentCollectible.Interact(); // or InteractPush()
-                }
-                else if (Input.GetKeyDown(pullKey))
-                {
-                    currentCollectible.Interact(); // or InteractPull()
+                    collectBufferUntil = 0f;
                 }
             }
         }
@@ -710,6 +748,7 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
     public void SetMouseSensitivity(float sensitivity) {
         mouseSensitivity = sensitivity;
         PlayerPrefs.SetFloat("MouseSensitivity", sensitivity); // Save to PlayerPrefs
+        PlayerPrefs.Save();
     }
 
     void OnControllerColliderHit(ControllerColliderHit hit) {
@@ -875,6 +914,7 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
     }
 
     void rotationHelperScooter() {
+        mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         // Rotates the camera and character object
         float rotX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float rotY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
