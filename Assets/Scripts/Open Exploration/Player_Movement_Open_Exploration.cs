@@ -165,7 +165,15 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
             if (!controller.enabled || movementLocked) {
                 return;
             }
-            interactRaycast();
+            if (PlayerPrefs.GetInt("legacyCollectSystem", 1) == 1)
+            {
+                crosshair.SetActive(false);
+                bigCrosshair.SetActive(false);
+            }
+            else
+            {
+                interactRaycast();
+            }
             isGroundedScooter = Physics.Raycast(transform.position, Vector3.down, groundCheckDistance, ~0);
             if (controller.isGrounded) {
                 isGroundedScooter = true;
@@ -548,8 +556,180 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
 
     public Open_Exploration_Scooter currentScooter = null;
 
+    void interactRaycastLegacy()
+    {
+        RaycastHit hit;
+        var cam = CachedMainCamera;
+        if (cam == null) return;
+        Vector3 origin = cam.transform.position;
+        Vector3 dir = cam.transform.forward;
+        Door newDoor = null;
+        Open_Exploration_Collectible collectible = null;
+        Open_Exploration_Scooter scooter = null;
+        bool didInteract = false;
+
+        float radius = 0.05f;
+        if (Physics.SphereCast(origin, radius, dir, out hit, interactDistance))
+        {
+            newDoor = hit.collider.GetComponent<Door>();
+            collectible = hit.collider.GetComponent<Open_Exploration_Collectible>();
+            scooter = hit.collider.GetComponent<Open_Exploration_Scooter>();
+        }
+
+        // Only update state if changed
+        if (newDoor != currentDoor)
+        {
+            currentDoor = newDoor;
+
+            if (currentDoor != null)
+            {
+                crosshair.SetActive(false);
+                bigCrosshair.SetActive(true);
+            }
+            else
+            {
+                crosshair.SetActive(true);
+                bigCrosshair.SetActive(false);
+            }
+        }
+
+        // Only interact if we currently have a valid target
+        if (currentDoor != null)
+        {
+            if (MobileSuperCheat.Instance != null)
+            {
+                if (MobileSuperCheat.Instance.mobileSuperCheat)
+                {
+                    if (MobileSuperCheat.Instance.interactPressed)
+                    {
+                        currentDoor.Interact();
+                        MobileSuperCheat.Instance.interactPressed = false;
+                        didInteract = true;
+                    }
+                }
+                else
+                {
+                    if (Input.GetKeyDown(pushKey))
+                    {
+                        currentDoor.Interact();
+                        didInteract = true;
+                    }
+                    else if (Input.GetKeyDown(pullKey))
+                    {
+                        currentDoor.Interact();
+                        didInteract = true;
+                    }
+                }
+            }
+            else
+            {
+                if (Input.GetKeyDown(pushKey))
+                {
+                    currentDoor.Interact();
+                }
+                else if (Input.GetKeyDown(pullKey))
+                {
+                    currentDoor.Interact();
+                }
+            }
+        }
+
+        // Only update state if changed
+        if (collectible != currentCollectible)
+        {
+            currentCollectible = collectible;
+
+            if (currentCollectible != null)
+            {
+                crosshair.SetActive(false);
+                bigCrosshair.SetActive(true);
+            }
+            else
+            {
+                crosshair.SetActive(true);
+                bigCrosshair.SetActive(false);
+            }
+        }
+
+        // Only interact if we currently have a valid target
+        if (currentCollectible != null)
+        {
+            if (MobileSuperCheat.Instance != null)
+            {
+                if (MobileSuperCheat.Instance.mobileSuperCheat
+                    && MobileSuperCheat.Instance.interactPressed)
+                {
+                    currentCollectible.Interact();
+                    MobileSuperCheat.Instance.interactPressed = false;
+                    didInteract = true;
+                }
+            }
+
+            if (!didInteract)
+            {
+                if (Input.GetKeyDown(pushKey))
+                {
+                    currentCollectible.Interact(); // or InteractPush()
+                }
+                else if (Input.GetKeyDown(pullKey))
+                {
+                    currentCollectible.Interact(); // or InteractPull()
+                }
+            }
+        }
+
+        // Only update state if changed
+        if (scooter != currentScooter)
+        {
+            currentScooter = scooter;
+
+            if (currentScooter != null)
+            {
+                crosshair.SetActive(false);
+                bigCrosshair.SetActive(true);
+            }
+            else
+            {
+                crosshair.SetActive(true);
+                bigCrosshair.SetActive(false);
+            }
+        }
+
+        // Only interact if we currently have a valid target
+        if (currentScooter != null)
+        {
+            if (MobileSuperCheat.Instance != null)
+            {
+                if (MobileSuperCheat.Instance.mobileSuperCheat
+                    && MobileSuperCheat.Instance.interactPressed)
+                {
+                    currentScooter.Mount(gameObject);
+                    MobileSuperCheat.Instance.interactPressed = false;
+                    didInteract = true;
+                }
+            }
+
+            if (!didInteract)
+            {
+                if (Input.GetKeyDown(pushKey))
+                {
+                    currentScooter.Mount(gameObject); // or InteractPush()
+                }
+                else if (Input.GetKeyDown(pullKey))
+                {
+                    currentScooter.Mount(gameObject); // or InteractPull()
+                }
+            }
+        }
+    }
+
     void interactRaycast()
     {
+        if (PlayerPrefs.GetInt("legacyCollectSystem", 1) == 1)
+        {
+            interactRaycastLegacy();
+            return;
+        }
         var cam = CachedMainCamera;
         if (cam == null) return;
         Vector3 origin = cam.transform.position;

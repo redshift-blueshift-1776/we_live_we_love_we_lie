@@ -91,6 +91,8 @@ public class Universal_Manager : MonoBehaviour
 
     [SerializeField] private TMP_Text volumeText;
     private float volumeTextTimer;
+    [SerializeField] private TMP_Text sensitivityText;
+    private float sensitivityTextTimer;
 
     public bool skipTransitions = false;
 
@@ -163,6 +165,22 @@ public class Universal_Manager : MonoBehaviour
         {
             volumeText.alpha = 0f;
         }
+        if (sensitivityText != null)
+        {
+            sensitivityText.gameObject.SetActive(false);
+        }
+    }
+
+    private void ShowSensitivityText(float sensitivity)
+    {
+        if (sensitivityText != null)
+        {
+            sensitivityText.gameObject.SetActive(true);
+            int percent = Mathf.RoundToInt(Mathf.Clamp(sensitivity, 0.25f, 5f) / 5f * 100f);
+            sensitivityText.text = "Sensitivity: " + percent + "%";
+            sensitivityText.alpha = 1f;
+        }
+        sensitivityTextTimer = 2f;
     }
 
     private void ShowVolumeText(float volume)
@@ -211,6 +229,18 @@ public class Universal_Manager : MonoBehaviour
             if (volumeText != null)
             {
                 volumeText.alpha = Mathf.Clamp01(volumeTextTimer / 0.5f);
+            }
+        }
+        if (sensitivityTextTimer > 0f)
+        {
+            sensitivityTextTimer -= Time.unscaledDeltaTime;
+            if (sensitivityText != null)
+            {
+                sensitivityText.alpha = Mathf.Clamp01(sensitivityTextTimer / 0.5f);
+                if (sensitivityTextTimer <= 0f)
+                {
+                    sensitivityText.gameObject.SetActive(false);
+                }
             }
         }
         var mainCam = GetMainCamera();
@@ -298,6 +328,7 @@ public class Universal_Manager : MonoBehaviour
             float sensitivityDown = Mathf.Clamp(PlayerPrefs.GetFloat("MouseSensitivity", 2.5f) - 0.25f, 0.25f, 5f);
             PlayerPrefs.SetFloat("MouseSensitivity", sensitivityDown);
             PlayerPrefs.Save();
+            ShowSensitivityText(sensitivityDown);
             Debug.Log("Mouse sensitivity: " + sensitivityDown);
         }
         if (Input.GetKeyDown(KeyCode.Equals))
@@ -305,7 +336,17 @@ public class Universal_Manager : MonoBehaviour
             float sensitivityUp = Mathf.Clamp(PlayerPrefs.GetFloat("MouseSensitivity", 2.5f) + 0.25f, 0.25f, 5f);
             PlayerPrefs.SetFloat("MouseSensitivity", sensitivityUp);
             PlayerPrefs.Save();
+            ShowSensitivityText(sensitivityUp);
             Debug.Log("Mouse sensitivity: " + sensitivityUp);
+        }
+
+        // Toggle legacy/new collect system (default: legacy)
+        if (CheatCombo(KeyCode.T, KeyCode.G))
+        {
+            int legacyValue = PlayerPrefs.GetInt("legacyCollectSystem", 1) == 1 ? 0 : 1;
+            PlayerPrefs.SetInt("legacyCollectSystem", legacyValue);
+            PlayerPrefs.Save();
+            Debug.Log("Legacy collect system: " + (legacyValue == 1 ? "ON" : "OFF"));
         }
 
         // Show Cursor

@@ -454,7 +454,59 @@ public class Player_Movement_Level_2 : MonoBehaviour
         }
     }
 
+    void interactRaycastLegacy() {
+        RaycastHit hit;
+        var cam = CachedMainCamera;
+        if (cam == null) {
+            return;
+        }
+        Vector3 origin = cam.transform.position;
+        Vector3 dir = cam.transform.forward;
+        float radius = 0.05f;
+        if (Physics.SphereCast(origin, radius, dir, out hit, interactDistance)) {
+            bool foundSomething = false;
+            Collectible interactableObject = hit.collider.gameObject.GetComponent<Collectible>();
+            if (interactableObject != null) {
+                foundSomething = true;
+                // Debug.Log("Raycase");
+                if (Input.GetKeyDown(pushKey)) {
+                    interactableObject.Interact();
+                }
+            }
+            if (foundSomething) {
+                if (crosshair != null) crosshair.SetActive(false);
+                if (bigCrosshair != null) bigCrosshair.SetActive(true);
+            } else {
+                if (crosshair != null) crosshair.SetActive(true);
+                if (bigCrosshair != null) bigCrosshair.SetActive(false);
+            }
+        } else {
+            if (crosshair != null) crosshair.SetActive(true);
+            if (bigCrosshair != null) bigCrosshair.SetActive(false);
+        }
+        if (Physics.Raycast(origin, dir, out hit, grappleDistance)) {
+            // Debug.Log("Raycase Grapple");
+            if (crosshair != null)
+            {
+                if (grappleUnlocked && !banGrapple) {
+                    crosshair.transform.localRotation = Quaternion.Euler(0, 0, 45);
+                } else {
+                    crosshair.transform.localRotation = Quaternion.Euler(0, 0, 0);
+                }
+            }
+        } else {
+            if (crosshair != null) crosshair.transform.localRotation = Quaternion.Euler(0, 0, 0);
+            if (crosshair != null) crosshair.SetActive(true);
+            if (bigCrosshair != null) bigCrosshair.SetActive(false);
+        }
+    }
+
     void interactRaycast() {
+        if (PlayerPrefs.GetInt("legacyCollectSystem", 1) == 1)
+        {
+            interactRaycastLegacy();
+            return;
+        }
         var cam = CachedMainCamera;
         if (cam == null) {
             return;
