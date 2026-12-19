@@ -88,6 +88,8 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
     private Vector3 checkStartPosition;
     private float checkStartTime;
 
+    private float cameraPitch;
+
     private Camera _cachedMainCamera;
     private Camera CachedMainCamera
     {
@@ -129,6 +131,7 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
         }
         fastFieldOfView = defaultFieldOfView * fieldOfViewMultiplier;
         mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
+        NormalizeCameraAfterConversation();
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
         crosshair.SetActive(true);
@@ -538,16 +541,20 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
         gameObject.transform.Rotate(0, rotX, 0);
         var cam = CachedMainCamera;
         if (cam == null) return;
-        cam.transform.Rotate(rotY, 0, 0);
-        if (cam.transform.localEulerAngles.y == 180 && cam.transform.localEulerAngles.z == 180) {
-            float diffBetweenUpDir = Mathf.Abs(270 - cam.transform.localEulerAngles.x);
-            float diffBetweenDownDir = Mathf.Abs(90 - cam.transform.localEulerAngles.x);
-            if (diffBetweenDownDir <= diffBetweenUpDir) {
-                cam.transform.localEulerAngles = new Vector3(90, 0, 0);
-            } else {
-                cam.transform.localEulerAngles = new Vector3(270, 0, 0);
-            }
+        cameraPitch = Mathf.Clamp(cameraPitch + rotY, -89f, 89f);
+        cam.transform.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
+    }
+
+    public void NormalizeCameraAfterConversation()
+    {
+        var cam = CachedMainCamera;
+        if (cam == null)
+        {
+            return;
         }
+        float forwardY = Mathf.Clamp(cam.transform.forward.y, -1f, 1f);
+        cameraPitch = Mathf.Clamp(-Mathf.Asin(forwardY) * Mathf.Rad2Deg, -89f, 89f);
+        cam.transform.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
     }
 
     private Door currentDoor = null;
@@ -1125,15 +1132,7 @@ public class Player_Movement_Open_Exploration : MonoBehaviour
         if (cam == null) {
             return;
         }
-        cam.transform.Rotate(rotY, 0, 0);
-        if (cam.transform.localEulerAngles.y == 180 && cam.transform.localEulerAngles.z == 180) {
-            float diffBetweenUpDir = Mathf.Abs(270 - cam.transform.localEulerAngles.x);
-            float diffBetweenDownDir = Mathf.Abs(90 - cam.transform.localEulerAngles.x);
-            if (diffBetweenDownDir <= diffBetweenUpDir) {
-                cam.transform.localEulerAngles = new Vector3(90, 0, 0);
-            } else {
-                cam.transform.localEulerAngles = new Vector3(270, 0, 0);
-            }
-        }
+        cameraPitch = Mathf.Clamp(cameraPitch + rotY, -89f, 89f);
+        cam.transform.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
     }
 }

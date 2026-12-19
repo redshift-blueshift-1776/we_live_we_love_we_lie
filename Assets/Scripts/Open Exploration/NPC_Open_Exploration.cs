@@ -369,6 +369,7 @@ public class NPC_Open_Exploration : MonoBehaviour
         {
             playerMovement.movementLocked = false;
             playerMovement.ResetMomentum();
+            playerMovement.NormalizeCameraAfterConversation();
         }
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
