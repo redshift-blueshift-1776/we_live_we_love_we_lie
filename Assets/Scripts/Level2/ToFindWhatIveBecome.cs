@@ -75,6 +75,10 @@ public class ToFindWhatIveBecome : MonoBehaviour
         gameAudio.SetActive(false);
         cam2.SetActive(true);
         cam1.SetActive(false);
+        if (MobileSuperCheat.Instance != null && MobileSuperCheat.Instance.mobileSuperCheat)
+        {
+            disableMinimap = true;
+        }
         if (minimap != null)
         {
             minimap.SetActive(!disableMinimap);

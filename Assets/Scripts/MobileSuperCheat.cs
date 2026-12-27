@@ -52,19 +52,20 @@ public class MobileSuperCheat : MonoBehaviour
     void Start()
     {
         mobileScenes = new List<int>{3, 7, 22, 24, 27, 28, 32, 36, 39, 42, 45, };
+        mobileScenes.AddRange(new List<int>{2, 21, 14, 51, 52});
         skipScenes = new Dictionary<int, int>()
         {
             { 1, 10 },
-            { 2, 35 },
+            // { 2, 35 },
             { 20, 42 }, // Level 5
             { 16, 45 }, // Level 7
             { 11, 44 }, // Level 8
             { 12, 0 }, // Level 1 hard
             { 13, 0 }, // Level 1 endless
-            { 21, 0 }, // Level 2 hard
-            { 14, 0 }, // Level 2 endless
-            { 51, 0 }, // Level 2 obstacle course
-            { 52, 0 }, // Level 2 big city
+            // { 21, 0 }, // Level 2 hard
+            // { 14, 0 }, // Level 2 endless
+            // { 51, 0 }, // Level 2 obstacle course
+            // { 52, 0 }, // Level 2 big city
             { 19, 0 }, // Level 5 hard
             { 6, 0 }, // Level 5 superhard
             { 26, 0 }, // Level 8 hard

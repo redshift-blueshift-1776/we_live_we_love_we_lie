@@ -321,12 +321,27 @@ public class Player_Movement_Level_2 : MonoBehaviour
         else if (Input.GetKey(KeyCode.S))
         {
             moveInput = -1f;
-        } 
+        }
+
+        if (MobileSuperCheat.Instance != null)
+        {
+            if (MobileSuperCheat.Instance.mobileSuperCheat)
+            {
+                moveInput = MobileSuperCheat.Instance.vertical;
+            }
+        }
 
         // Boost logic
         bool isBoosting = Input.GetKey(KeyCode.LeftShift);
         float speedFactor = isBoosting ? speedMultiplier : 1f;
 
+        if (MobileSuperCheat.Instance != null)
+        {
+            if (MobileSuperCheat.Instance.mobileSuperCheat)
+            {
+                speedFactor = speedMultiplier;
+            }
+        }
         
         if (isGrounded) {
             // currentSpeed *= speedFactor;
@@ -408,6 +423,12 @@ public class Player_Movement_Level_2 : MonoBehaviour
         float rotX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float rotY = -Input.GetAxis("Mouse Y") * mouseSensitivity;
 
+        if (MobileSuperCheat.Instance != null && MobileSuperCheat.Instance.mobileSuperCheat)
+        {
+            rotX = MobileSuperCheat.Instance.lookX;
+            rotY = -MobileSuperCheat.Instance.lookY;
+        }
+
         if (Input.GetKey(KeyCode.A)) {
             if (Input.GetKey(KeyCode.S)) {
                 rotX = manualRotationSpeed * Time.deltaTime;
@@ -469,8 +490,17 @@ public class Player_Movement_Level_2 : MonoBehaviour
             if (interactableObject != null) {
                 foundSomething = true;
                 // Debug.Log("Raycase");
-                if (Input.GetKeyDown(pushKey)) {
+                if (Input.GetKeyDown(pushKey) || Input.GetKeyDown(pullKey)) {
                     interactableObject.Interact();
+                }
+                if (MobileSuperCheat.Instance != null)
+                {
+                    if (MobileSuperCheat.Instance.mobileSuperCheat
+                        && MobileSuperCheat.Instance.interactPressed)
+                    {
+                        interactableObject.Interact();
+                        MobileSuperCheat.Instance.interactPressed = false;
+                    }
                 }
             }
             if (foundSomething) {
