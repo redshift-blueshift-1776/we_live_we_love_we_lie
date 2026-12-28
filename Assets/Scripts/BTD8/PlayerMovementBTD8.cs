@@ -101,9 +101,21 @@ public class PlayerMovementBTD8 : MonoBehaviour
     [SerializeField] private Color validPlacementColor = new Color(0.25f, 1f, 0.35f, 1f);
     [SerializeField] private Color invalidPlacementColor = new Color(1f, 0.25f, 0.25f, 1f);
 
+    [Header("Cursor Mode")]
+    [Tooltip("Toggles between FPS cursor-locked mode and free-cursor UI mode.")]
+    [SerializeField] private KeyCode cursorModeToggleKey = KeyCode.Tab;
+    [SerializeField] private bool startInCursorMode = false;
+
     private readonly List<GameObject> placedTowers = new List<GameObject>();
     private Renderer[] towerIndicatorRenderers;
     private MaterialPropertyBlock towerIndicatorBlock;
+    private GameObject placementIndicatorInstance;
+    private GameObject placementIndicatorSourcePrefab;
+    private bool placementIndicatorOwned;
+    private bool placementModeActive;
+    private string placementTowerName;
+    private GameObject placementTowerPrefab;
+    private bool hasPlacementTarget;
     private bool towerPlacementValid;
     private Vector3 towerPlacementPoint;
     private Quaternion towerPlacementRotation = Quaternion.identity;
@@ -111,6 +123,17 @@ public class PlayerMovementBTD8 : MonoBehaviour
     private static readonly int ColorId = Shader.PropertyToID("_Color");
 
     public IReadOnlyList<GameObject> PlacedTowers => placedTowers;
+    public GameObject BasicTowerPrefab => basicTower;
+    public bool CursorModeUnlocked { get; private set; }
+    public KeyCode CursorModeToggleKey => cursorModeToggleKey;
+    public bool PlacementModeActive => placementModeActive;
+    public bool HasPlacementTarget => hasPlacementTarget;
+    public bool PlacementValid => hasPlacementTarget && towerPlacementValid;
+    public Vector3 PlacementPoint => towerPlacementPoint;
+    public Quaternion PlacementRotation => towerPlacementRotation;
+    public string PlacementTowerName => placementTowerName;
+
+    public event Action PlaceRequested;
 
     private float cameraPitch;
 
@@ -166,10 +189,9 @@ public class PlayerMovementBTD8 : MonoBehaviour
         fastFieldOfView = defaultFieldOfView * fieldOfViewMultiplier;
         mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.5f);
         NormalizeCameraAfterConversation();
-        Cursor.visible = false;
-        Cursor.lockState = CursorLockMode.Locked;
         SetSmallCrosshair(true);
         SetBigCrosshair(false);
+        SetCursorMode(startInCursorMode);
         if (mainCamera != null)
         {
             mainCamera.SetActive(true);
@@ -178,10 +200,7 @@ public class PlayerMovementBTD8 : MonoBehaviour
         {
             bodySlamSound.SetActive(true);
         }
-        if (towerPlaceIndicator != null)
-        {
-            towerPlaceIndicator.SetActive(false);
-        }
+        HidePlacementIndicator();
         timeSinceLastKick = 0;
         timeSinceGrounded = 0;
         timeSinceLanded = 0;
@@ -190,28 +209,30 @@ public class PlayerMovementBTD8 : MonoBehaviour
 
     private void OnDisable()
     {
-        if (towerPlaceIndicator != null)
-        {
-            towerPlaceIndicator.SetActive(false);
-        }
+        HidePlacementIndicator();
     }
 
     void Update()
     {
+        if (Input.GetKeyDown(cursorModeToggleKey))
+        {
+            ToggleCursorMode();
+        }
+
         if (vehicle == OpenExplorationVehicle.Walking)
         {
             if (!controller.enabled || movementLocked) {
-                if (towerPlaceIndicator != null)
-                {
-                    towerPlaceIndicator.SetActive(false);
-                }
+                HidePlacementIndicator();
                 return;
             }
             groundedPlayer = IsGrounded();
 
             jumpHelper();
 
-            rotationHelper();
+            if (!CursorModeUnlocked)
+            {
+                rotationHelper();
+            }
             UpdateTowerPlacement();
             timeSinceLastKick += Time.deltaTime;
 
@@ -221,10 +242,7 @@ public class PlayerMovementBTD8 : MonoBehaviour
         }
         else if (vehicle == OpenExplorationVehicle.Scooter)
         {
-            if (towerPlaceIndicator != null)
-            {
-                towerPlaceIndicator.SetActive(false);
-            }
+            HidePlacementIndicator();
             if (!controller.enabled || movementLocked) {
                 return;
             }
@@ -641,6 +659,37 @@ public class PlayerMovementBTD8 : MonoBehaviour
         }
     }
 
+    // ============================
+    // CURSOR MODE
+    // ============================
+
+    public void ToggleCursorMode()
+    {
+        SetCursorMode(!CursorModeUnlocked);
+    }
+
+    public void SetCursorMode(bool unlocked)
+    {
+        CursorModeUnlocked = unlocked;
+        if (unlocked)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SetSmallCrosshair(false);
+            SetBigCrosshair(false);
+        }
+        else
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            if (vehicle == OpenExplorationVehicle.Walking)
+            {
+                SetSmallCrosshair(true);
+                SetBigCrosshair(false);
+            }
+        }
+    }
+
     private void PlayBodySlamSound()
     {
         if (bodySlamSound == null)
@@ -659,19 +708,82 @@ public class PlayerMovementBTD8 : MonoBehaviour
     // BTD8 TOWER PLACEMENT
     // ============================
 
+    public void BeginTowerPlacement(string towerName, GameObject towerPrefab)
+    {
+        placementModeActive = true;
+        placementTowerName = towerName;
+        placementTowerPrefab = towerPrefab != null ? towerPrefab : basicTower;
+        hasPlacementTarget = false;
+        towerPlacementValid = false;
+
+        EnsurePlacementIndicator(placementTowerPrefab);
+        HidePlacementIndicator();
+    }
+
+    public void CancelTowerPlacement()
+    {
+        placementModeActive = false;
+        placementTowerName = null;
+        placementTowerPrefab = null;
+        hasPlacementTarget = false;
+        towerPlacementValid = false;
+        HidePlacementIndicator();
+    }
+
+    public bool TryPlaceCurrentTower(out GameObject placedTower)
+    {
+        placedTower = null;
+        if (!placementModeActive || !towerPlacementValid || !hasPlacementTarget)
+        {
+            return false;
+        }
+
+        GameObject prefab = placementTowerPrefab != null ? placementTowerPrefab : basicTower;
+        if (prefab == null)
+        {
+            Debug.LogWarning("No tower prefab is available for placement.", this);
+            return false;
+        }
+
+        placedTower = Instantiate(prefab, towerPlacementPoint, towerPlacementRotation);
+        placedTower.name = prefab.name + " (Placed)";
+        placedTowers.Add(placedTower);
+        return true;
+    }
+
     private void UpdateTowerPlacement()
     {
-        Camera cam = CachedMainCamera;
-        if (cam == null || !TryGetTowerPlacementHit(cam, out RaycastHit hit))
+        if (!placementModeActive)
         {
+            hasPlacementTarget = false;
             towerPlacementValid = false;
-            if (towerPlaceIndicator != null)
-            {
-                towerPlaceIndicator.SetActive(false);
-            }
+            HidePlacementIndicator();
             return;
         }
 
+        Camera cam = CachedMainCamera;
+        if (cam == null)
+        {
+            hasPlacementTarget = false;
+            towerPlacementValid = false;
+            HidePlacementIndicator();
+            return;
+        }
+
+        // Placement always uses the camera-center ray (crosshair). In cursor mode
+        // the mouse is free for the card UI, so the ghost stays where the player
+        // was aiming instead of jumping behind the UI buttons.
+        Ray placementRay = new Ray(cam.transform.position, cam.transform.forward);
+
+        if (!TryGetTowerPlacementHit(placementRay, out RaycastHit hit))
+        {
+            hasPlacementTarget = false;
+            towerPlacementValid = false;
+            HidePlacementIndicator();
+            return;
+        }
+
+        hasPlacementTarget = true;
         towerPlacementPoint = hit.point;
         Vector3 forward = Vector3.ProjectOnPlane(transform.forward, hit.normal);
         if (forward.sqrMagnitude < 0.0001f)
@@ -685,32 +797,29 @@ public class PlayerMovementBTD8 : MonoBehaviour
         towerPlacementRotation = Quaternion.LookRotation(forward.normalized, hit.normal);
         towerPlacementValid = IsTowerPlacementValid(hit.point, hit.normal);
 
-        if (towerPlaceIndicator != null)
+        if (placementIndicatorInstance != null)
         {
-            towerPlaceIndicator.SetActive(true);
-            towerPlaceIndicator.transform.SetPositionAndRotation(
+            placementIndicatorInstance.SetActive(true);
+            placementIndicatorInstance.transform.SetPositionAndRotation(
                 hit.point + hit.normal * indicatorSurfaceOffset,
                 towerPlacementRotation);
             ApplyTowerIndicatorTint(towerPlacementValid);
         }
 
-        if (Input.GetKeyDown(pushKey))
+        // In locked FPS mode left-click confirms placement. In free-cursor mode use
+        // the Place button on the selected card instead.
+        if (!CursorModeUnlocked && Input.GetKeyDown(pushKey) && towerPlacementValid)
         {
-            if (towerPlacementValid)
-            {
-                PlaceBasicTower();
-            }
+            PlaceRequested?.Invoke();
         }
     }
 
-    private bool TryGetTowerPlacementHit(Camera cam, out RaycastHit placementHit)
+    private bool TryGetTowerPlacementHit(Ray ray, out RaycastHit placementHit)
     {
         placementHit = default;
-        Vector3 origin = cam.transform.position;
-        Vector3 direction = cam.transform.forward;
         RaycastHit[] hits = Physics.RaycastAll(
-            origin,
-            direction,
+            ray.origin,
+            ray.direction,
             towerPlacementRange,
             towerPlacementMask,
             QueryTriggerInteraction.Ignore);
@@ -729,16 +838,25 @@ public class PlayerMovementBTD8 : MonoBehaviour
                 continue;
             }
 
-            // Ignore the player and moving enemies; the ray should find the map surface.
+            // Ignore the player, placement ghost, slimes and existing towers; the
+            // ray should find the map surface.
             if (collider.transform.IsChildOf(transform))
             {
                 continue;
             }
-            if (towerPlaceIndicator != null && collider.transform.IsChildOf(towerPlaceIndicator.transform))
+            if (placementIndicatorInstance != null && collider.transform.IsChildOf(placementIndicatorInstance.transform))
             {
                 continue;
             }
             if (collider.GetComponentInParent<BTD8_Slime>() != null)
+            {
+                continue;
+            }
+            if (collider.GetComponentInParent<TowerBase>() != null)
+            {
+                continue;
+            }
+            if (collider.GetComponentInParent<PlayerMovementBTD8>() != null)
             {
                 continue;
             }
@@ -748,6 +866,78 @@ public class PlayerMovementBTD8 : MonoBehaviour
         }
 
         return false;
+    }
+
+    private void EnsurePlacementIndicator(GameObject preferredSource)
+    {
+        GameObject source = preferredSource != null
+            ? preferredSource
+            : (towerPlaceIndicator != null ? towerPlaceIndicator : basicTower);
+        if (source == null)
+        {
+            return;
+        }
+
+        if (placementIndicatorInstance != null && placementIndicatorSourcePrefab == source)
+        {
+            return;
+        }
+
+        if (placementIndicatorInstance != null && placementIndicatorOwned)
+        {
+            Destroy(placementIndicatorInstance);
+        }
+
+        placementIndicatorSourcePrefab = source;
+        towerIndicatorRenderers = null;
+        towerIndicatorBlock = null;
+
+        if (source.scene.IsValid() && source != gameObject && !source.transform.IsChildOf(transform))
+        {
+            // A real scene object was assigned as the indicator; use it directly.
+            placementIndicatorInstance = source;
+            placementIndicatorOwned = false;
+        }
+        else
+        {
+            // The inspector fields on the existing Player prefab point at prefab
+            // assets, so instantiate a real scene copy to use as the ghost.
+            placementIndicatorInstance = Instantiate(source);
+            placementIndicatorInstance.name = source.name + " (Placement Indicator)";
+            placementIndicatorInstance.transform.SetParent(null, false);
+            placementIndicatorOwned = true;
+
+            Collider[] colliders = placementIndicatorInstance.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null)
+                {
+                    Destroy(colliders[i]);
+                }
+            }
+
+            MonoBehaviour[] behaviours = placementIndicatorInstance.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                if (behaviours[i] != null)
+                {
+                    Destroy(behaviours[i]);
+                }
+            }
+        }
+
+        if (placementIndicatorInstance != null)
+        {
+            placementIndicatorInstance.SetActive(false);
+        }
+    }
+
+    private void HidePlacementIndicator()
+    {
+        if (placementIndicatorInstance != null)
+        {
+            placementIndicatorInstance.SetActive(false);
+        }
     }
 
     private bool IsTowerPlacementValid(Vector3 point, Vector3 normal)
@@ -776,6 +966,29 @@ public class PlayerMovementBTD8 : MonoBehaviour
             }
         }
 
+        // Also block placement against towers that already exist in the scene
+        // (for example the pre-placed Basic tower), not just ones placed at runtime.
+        TowerBase[] existingTowers = FindObjectsByType<TowerBase>(FindObjectsSortMode.None);
+        for (int i = 0; i < existingTowers.Length; i++)
+        {
+            TowerBase existing = existingTowers[i];
+            if (existing == null)
+            {
+                continue;
+            }
+            if (placementIndicatorInstance != null &&
+                existing.transform.IsChildOf(placementIndicatorInstance.transform))
+            {
+                continue;
+            }
+
+            Vector3 flatTower = new Vector3(existing.transform.position.x, 0f, existing.transform.position.z);
+            if (Vector3.Distance(flatPoint, flatTower) < spacing)
+            {
+                return false;
+            }
+        }
+
         if (controller != null)
         {
             Vector3 flatPlayer = new Vector3(transform.position.x, 0f, transform.position.z);
@@ -788,29 +1001,16 @@ public class PlayerMovementBTD8 : MonoBehaviour
         return true;
     }
 
-    private void PlaceBasicTower()
-    {
-        if (basicTower == null)
-        {
-            Debug.LogWarning("PlayerMovementBTD8 has no basicTower prefab assigned.", this);
-            return;
-        }
-
-        GameObject tower = Instantiate(basicTower, towerPlacementPoint, towerPlacementRotation);
-        tower.name = basicTower.name + " (Placed)";
-        placedTowers.Add(tower);
-    }
-
     private void ApplyTowerIndicatorTint(bool valid)
     {
-        if (!tintPlacementIndicator || towerPlaceIndicator == null)
+        if (!tintPlacementIndicator || placementIndicatorInstance == null)
         {
             return;
         }
 
         if (towerIndicatorRenderers == null)
         {
-            towerIndicatorRenderers = towerPlaceIndicator.GetComponentsInChildren<Renderer>(true);
+            towerIndicatorRenderers = placementIndicatorInstance.GetComponentsInChildren<Renderer>(true);
         }
         if (towerIndicatorRenderers == null || towerIndicatorRenderers.Length == 0)
         {

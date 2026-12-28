@@ -1505,6 +1505,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6797717742880835373}
+  - component: {fileID: 1483920150000000101}
   m_Layer: 0
   m_Name: BTD8_Basic_Tower
   m_TagString: Untagged
@@ -3751,3 +3752,66 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
+
+--- !u!114 &1483920150000000101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4359950391960370693}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aad03256911704833b5a285f5284c54c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TowerBase
+  cost: 50
+  range: 50
+  physicalRadius: 5
+  damage: 1
+  pierce: 0
+  firePeriod: 0.8
+  towerName: Basic
+  upgrades:
+  - 0
+  - 0
+  - 0
+  - 0
+  targeting: 0
+  projectileType: 0
+  projectileCount: 1
+  projectileSpreadAngle: 0
+  radialSpread: 0
+  explosionRadius: 0
+  pierceRadius: 1.5
+  slowFactor: 0
+  slowDuration: 0
+  burnDps: 0
+  burnDuration: 0
+  chainCount: 0
+  chainRange: 0
+  chainDamageMultiplier: 0.5
+  ignoresLineOfSight: 0
+  container: {fileID: 4775523677911228512}
+  turretPivot: {fileID: 0}
+  muzzle: {fileID: 0}
+  turnSpeed: 360
+  targetAimHeight: 1.5
+  targetRefreshInterval: 0.1
+  lineOfSightMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  showTracers: 1
+  tracerDuration: 0.06
+  abilityDuration: 8
+  abilityCooldown: 25
+  abilityDamageMultiplier: 2
+  abilityFirePeriodMultiplier: 0.5
+  abilityRangeMultiplier: 1.25
+  path1damages: []
+  path1Costs: []
+  path2ranges: []
+  path2Costs: []
+  path3firePeriods: []
+  path3Costs: []
+  path4Upgrades: []

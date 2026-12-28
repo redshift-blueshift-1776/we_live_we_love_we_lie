@@ -23,9 +23,17 @@ public class EndlessSpawner : MonoBehaviour
 
     public Dictionary<int, int> enemyHealths;
 
+    public BTD8_Game_Manager gm;
+
     public List<Dictionary<int, int>> waves = new List<Dictionary<int, int>>()
     {
+        new Dictionary<int, int>{{0, 5}},
         new Dictionary<int, int>{{0, 10}},
+        new Dictionary<int, int>{{0, 15}},
+        new Dictionary<int, int>{{0, 5},{1, 1}},
+        new Dictionary<int, int>{{0, 5},{1, 3}},
+        new Dictionary<int, int>{{1, 10}},
+        new Dictionary<int, int>{{0, 10}, {1, 5}},
         // new Dictionary<int, int>{{0, 2}}
     };
 
@@ -111,7 +119,7 @@ public class EndlessSpawner : MonoBehaviour
 
         enemies.Add(enemy);
 
-        slime.OnDeath += _ => RemoveEnemy(enemy);
+        slime.OnDeath += _ => {RemoveEnemy(enemy); gm.IncreaseMoney(1);};
         slime.OnReachedEnd += _ => RemoveEnemy(enemy);
     }
 
@@ -171,6 +179,9 @@ public class EndlessSpawner : MonoBehaviour
 
             // Wait until every tracked enemy is dead (or has left the map).
             yield return new WaitUntil(() => enemies.Count == 0);
+
+            gm.IncreaseRound();
+            gm.IncreaseMoney(25 + waveNumber);
 
             waveNumber++;
             waves.Add(BuildWave(waveNumber));

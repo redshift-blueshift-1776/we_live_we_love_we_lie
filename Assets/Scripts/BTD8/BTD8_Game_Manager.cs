@@ -4,6 +4,8 @@ using System.Collections.Generic;
 
 public class BTD8_Game_Manager : MonoBehaviour
 {
+    public static BTD8_Game_Manager Instance { get; private set; }
+
     [SerializeField] private GameObject player;
     [SerializeField] private EndlessSpawner endlessSpawner;
 
@@ -34,14 +36,31 @@ public class BTD8_Game_Manager : MonoBehaviour
         {"Ring", 900}
     };
 
+    public GameObject PlayerObject => player;
+    public EndlessSpawner EndlessSpawner => endlessSpawner;
+
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        loseCanvas.SetActive(false);
         if (difficulty == 0)
         {
             maxHealth = 200;
         }
-        if (difficulty == 1)
+        else if (difficulty == 1)
         {
             maxHealth = 150;
         }
@@ -61,7 +80,10 @@ public class BTD8_Game_Manager : MonoBehaviour
 
     public void Die()
     {
-        
+        if (loseCanvas != null)
+        {
+            loseCanvas.SetActive(true);
+        }
     }
 
     public void SubtractHealth(int damage)
@@ -83,11 +105,61 @@ public class BTD8_Game_Manager : MonoBehaviour
         money += gain;
     }
 
+    public bool CanAfford(int cost)
+    {
+        return cost <= 0 || money >= cost;
+    }
+
+    public bool SpendMoney(int cost)
+    {
+        if (cost < 0)
+        {
+            return false;
+        }
+        if (money < cost)
+        {
+            return false;
+        }
+        money -= cost;
+        return true;
+    }
+
+    public int GetTowerCost(string towerName)
+    {
+        if (string.IsNullOrEmpty(towerName))
+        {
+            return 0;
+        }
+        if (towerCosts != null && towerCosts.TryGetValue(towerName, out int cost))
+        {
+            return cost;
+        }
+        TowerDefinition definition = BTD8_TowerCatalog.Get(towerName);
+        if (definition != null)
+        {
+            if (towerCosts != null)
+            {
+                towerCosts[towerName] = definition.cost;
+            }
+            return definition.cost;
+        }
+        return 0;
+    }
+
     public void UpdateUI()
     {
-        healthText.text = "Health: " + health + "/" + maxHealth;
-        moneyText.text = "$" + money;
-        roundText.text = "Round: " + round;
+        if (healthText != null)
+        {
+            healthText.text = "Health: " + health + "/" + maxHealth;
+        }
+        if (moneyText != null)
+        {
+            moneyText.text = "$" + money;
+        }
+        if (roundText != null)
+        {
+            roundText.text = "Round: " + round;
+        }
     }
 
     // Update is called once per frame

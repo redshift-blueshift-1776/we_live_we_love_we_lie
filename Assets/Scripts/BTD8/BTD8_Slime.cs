@@ -9,7 +9,7 @@ public class BTD8_Slime : MonoBehaviour
     [Tooltip("Optional. If left empty, the script will look for a SplineAnimate component on this object, then a SplineContainer in the scene.")]
     [SerializeField] private GameObject splineContainerThing;
     [Tooltip("World units per second along the spline.")]
-    [SerializeField, Min(0f)] private float moveSpeed = 67f;
+    [SerializeField, Min(0f)] private float moveSpeed = 30f;
     [SerializeField, Range(0f, 1f)] private float startOffset = 0f;
     [SerializeField] private bool loopSpline = false;
     [SerializeField] private bool destroyAtEnd = true;
@@ -71,8 +71,10 @@ public class BTD8_Slime : MonoBehaviour
         set => speedMultiplier = Mathf.Max(0f, value);
     }
 
-    public float CurrentSpeed => moveSpeed * speedMultiplier;
+    public float CurrentSpeed => moveSpeed * speedMultiplier * (slowTimer > 0f ? slowMultiplier : 1f);
     public float SplineProgress => splineT;
+    public bool IsSlowed => slowTimer > 0f;
+    public bool IsBurning => burnTimer > 0f;
 
     public event Action<BTD8_Slime> OnDeath;
     public event Action<BTD8_Slime> OnReachedEnd;
@@ -82,6 +84,16 @@ public class BTD8_Slime : MonoBehaviour
     private float splineT;
     private float bouncePhase;
     private float speedMultiplier = 1f;
+
+    private float slowTimer;
+    private float slowMultiplier = 1f;
+    private float burnTimer;
+    private float burnDps;
+    private float burnTickAccumulator;
+
+    private Renderer[] rainbowRenderers;
+    private bool rainbowVisualsActive;
+    private float rainbowHue;
 
     private Vector3 splinePosition;
     private Vector3 rootRestPosition;
@@ -94,6 +106,36 @@ public class BTD8_Slime : MonoBehaviour
     private bool hasPendingSplineProgress;
     private float pendingSplineProgress;
     private SplineContainer pendingSplineContainer;
+
+    public Dictionary<SlimeType, float> slimeSpeedMultipliers = new()
+    {
+        {SlimeType.Red, 1f},
+        {SlimeType.Blue, 1.1f},
+        {SlimeType.Green, 1.2f},
+        {SlimeType.Yellow, 1.5f},
+        {SlimeType.Pink, 2f},
+        {SlimeType.Black, 1.3f},
+        {SlimeType.White, 1.3f},
+        {SlimeType.Purple, 1.8f},
+        {SlimeType.Lead, 1f},
+        {SlimeType.Zebra, 1.2f},
+        {SlimeType.Rainbow, 1.5f},
+    };
+
+    public Dictionary<SlimeType, int> slimeMoneys = new()
+    {
+        {SlimeType.Red, 1},
+        {SlimeType.Blue, 2},
+        {SlimeType.Green, 3},
+        {SlimeType.Yellow, 4},
+        {SlimeType.Pink, 5},
+        {SlimeType.Black, 3},
+        {SlimeType.White, 3},
+        {SlimeType.Purple, 4},
+        {SlimeType.Lead, 1},
+        {SlimeType.Zebra, 2},
+        {SlimeType.Rainbow, 3},
+    };
 
     public void SetSlimeLevel(int i)
     {
@@ -148,6 +190,7 @@ public class BTD8_Slime : MonoBehaviour
         ApplyTypeVisuals();
         rootRestPosition = transform.position;
         ApplySplinePosition();
+        moveSpeed *= slimeSpeedMultipliers[Type];
     }
 
     private void Update()
@@ -190,6 +233,90 @@ public class BTD8_Slime : MonoBehaviour
         }
 
         UpdateBounce(dt);
+        UpdateStatusEffects(dt);
+        UpdateRainbowVisuals(dt);
+    }
+
+    public void ApplySlow(float speedMultiplierValue, float duration)
+    {
+        if (isDying || duration <= 0f)
+        {
+            return;
+        }
+
+        float clamped = Mathf.Clamp(speedMultiplierValue, 0.05f, 1f);
+        slowMultiplier = slowTimer > 0f ? Mathf.Min(slowMultiplier, clamped) : clamped;
+        slowTimer = Mathf.Max(slowTimer, duration);
+    }
+
+    public void ApplyBurn(float dps, float duration)
+    {
+        if (isDying || dps <= 0f || duration <= 0f)
+        {
+            return;
+        }
+
+        burnDps = burnTimer > 0f ? Mathf.Max(burnDps, dps) : dps;
+        burnTimer = Mathf.Max(burnTimer, duration);
+    }
+
+    public void ClearStatusEffects()
+    {
+        slowTimer = 0f;
+        slowMultiplier = 1f;
+        burnTimer = 0f;
+        burnDps = 0f;
+        burnTickAccumulator = 0f;
+    }
+
+    private void UpdateStatusEffects(float dt)
+    {
+        if (slowTimer > 0f)
+        {
+            slowTimer -= dt;
+            if (slowTimer <= 0f)
+            {
+                slowTimer = 0f;
+                slowMultiplier = 1f;
+            }
+        }
+
+        if (burnTimer > 0f && !isDying)
+        {
+            burnTimer -= dt;
+            burnTickAccumulator += burnDps * dt;
+            int ticks = Mathf.FloorToInt(burnTickAccumulator);
+            if (ticks > 0)
+            {
+                burnTickAccumulator -= ticks;
+                TakeDamage(ticks);
+            }
+            if (burnTimer <= 0f)
+            {
+                burnTimer = 0f;
+                burnDps = 0f;
+                burnTickAccumulator = 0f;
+            }
+        }
+    }
+
+    private void UpdateRainbowVisuals(float dt)
+    {
+        if (!rainbowVisualsActive || rainbowRenderers == null)
+        {
+            return;
+        }
+
+        rainbowHue = Mathf.Repeat(rainbowHue + dt * 0.35f, 1f);
+        Color rainbowColor = Color.HSVToRGB(rainbowHue, 0.85f, 1f);
+        for (int i = 0; i < rainbowRenderers.Length; i++)
+        {
+            Renderer r = rainbowRenderers[i];
+            if (r != null)
+            {
+                r.material.color = rainbowColor;
+            }
+        }
     }
 
     private void ResolveSpline()
@@ -426,59 +553,80 @@ public class BTD8_Slime : MonoBehaviour
 
     private void ApplyTypeVisuals()
     {
-        if (slimeIndicator == null)
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        rainbowVisualsActive = false;
+        rainbowRenderers = null;
+        if (renderers == null || renderers.Length == 0)
         {
             return;
         }
 
-        Renderer r = slimeIndicator.GetComponent<Renderer>();
-        if (r == null || defaultMaterial == null)
+        bool useZebraMaterial = Type == SlimeType.Zebra && zebraMaterial != null;
+        bool useRainbowMaterial = Type == SlimeType.Rainbow && rainbowMaterial != null;
+        Color typeColor = GetTypeColor(Type);
+
+        for (int i = 0; i < renderers.Length; i++)
         {
-            return;
+            Renderer r = renderers[i];
+            if (r == null)
+            {
+                continue;
+            }
+
+            if (useZebraMaterial)
+            {
+                r.sharedMaterial = zebraMaterial;
+            }
+            else if (useRainbowMaterial)
+            {
+                r.sharedMaterial = rainbowMaterial;
+            }
+            else if (defaultMaterial != null)
+            {
+                // Set the material/color on every renderer (body, legs, eyes, etc.)
+                // so the whole slime reflects its type.
+                r.material = defaultMaterial;
+                r.material.color = Type == SlimeType.Rainbow
+                    ? Color.HSVToRGB(Mathf.Repeat(rainbowHue, 1f), 0.85f, 1f)
+                    : typeColor;
+            }
         }
 
-        r.material = defaultMaterial;
-        switch (Type)
+        if (Type == SlimeType.Rainbow && !useRainbowMaterial && defaultMaterial != null)
+        {
+            rainbowVisualsActive = true;
+            rainbowRenderers = renderers;
+        }
+    }
+
+    private static Color GetTypeColor(SlimeType type)
+    {
+        switch (type)
         {
             case SlimeType.Red:
-                r.material.color = new Color32(255, 0, 0, 0);
-                break;
+                return new Color32(230, 45, 45, 255);
             case SlimeType.Blue:
-                r.material.color = new Color32(0, 0, 255, 0);
-                break;
+                return new Color32(45, 100, 230, 255);
             case SlimeType.Green:
-                r.material.color = new Color32(0, 255, 0, 0);
-                break;
+                return new Color32(55, 200, 80, 255);
             case SlimeType.Yellow:
-                r.material.color = new Color32(255, 255, 0, 0);
-                break;
+                return new Color32(245, 220, 55, 255);
             case SlimeType.Pink:
-                r.material.color = new Color32(255, 0, 255, 0);
-                break;
+                return new Color32(255, 105, 180, 255);
             case SlimeType.Black:
-                r.material.color = new Color32(0, 0, 0, 0);
-                break;
+                return new Color32(30, 30, 36, 255);
             case SlimeType.White:
-                r.material.color = new Color32(255, 255, 255, 0);
-                break;
+                return new Color32(245, 245, 245, 255);
             case SlimeType.Purple:
-                r.material.color = new Color32(128, 0, 255, 0);
-                break;
+                return new Color32(145, 70, 235, 255);
             case SlimeType.Lead:
-                r.material.color = new Color32(128, 128, 128, 0);
-                break;
+                return new Color32(145, 150, 160, 255);
             case SlimeType.Zebra:
-                if (zebraMaterial != null)
-                {
-                    r.material = zebraMaterial;
-                }
-                break;
+                return new Color32(235, 235, 235, 255);
             case SlimeType.Rainbow:
-                if (rainbowMaterial != null)
-                {
-                    r.material = rainbowMaterial;
-                }
-                break;
+                return new Color32(255, 80, 160, 255);
+            default:
+                return Color.white;
         }
     }
 }
