@@ -119,7 +119,7 @@ public class DeepInTheDark : MonoBehaviour
     private void killPlayer()
     {
         audioManager.playSound("respawn");
-        player.transform.position = initialPlayerPosition;
+        // player.transform.position = initialPlayerPosition;
         playerMovement.setPlayerYawPitch(playerMovement.getInitialYaw(), playerMovement.getInitialPitch());
         playerMovement.clearGroundContacts();
         playerMovement.haltMovement();

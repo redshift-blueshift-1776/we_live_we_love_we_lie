@@ -11,6 +11,9 @@ public class PlayerMovement5 : MonoBehaviour
     [SerializeField] private GameObject playerCamera;
     [SerializeField] private GameObject body;
 
+    [SerializeField] private bool allowCheckpoints = false;
+    [SerializeField] private GameObject startPositionObject;
+
     public AudioManager audioManager;
 
     private float initialYaw;
@@ -145,6 +148,14 @@ public class PlayerMovement5 : MonoBehaviour
             Cursor.visible = false;
             handleJump();
             rotateCamera();
+        }
+        if (Input.GetKeyDown(KeyCode.C) && allowCheckpoints)
+        {
+            startPositionObject.transform.position = transform.position;
+        }
+        if (Input.GetKeyDown(KeyCode.R))
+        {
+            transform.position = startPositionObject.transform.position;
         }
     }
 
