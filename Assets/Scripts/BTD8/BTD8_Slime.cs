@@ -50,7 +50,11 @@ public class BTD8_Slime : MonoBehaviour
     public float MoveSpeed
     {
         get => moveSpeed;
-        set => moveSpeed = Mathf.Max(0f, value);
+        set
+        {
+            baseMoveSpeed = Mathf.Max(0f, value);
+            moveSpeed = baseMoveSpeed * GetTypeSpeedMultiplier();
+        }
     }
 
     public float BounceSpeed
@@ -75,6 +79,7 @@ public class BTD8_Slime : MonoBehaviour
     public float SplineProgress => splineT;
     public bool IsSlowed => slowTimer > 0f;
     public bool IsBurning => burnTimer > 0f;
+    public int LivesCost => GetLivesCost(Type);
 
     public event Action<BTD8_Slime> OnDeath;
     public event Action<BTD8_Slime> OnReachedEnd;
@@ -84,6 +89,7 @@ public class BTD8_Slime : MonoBehaviour
     private float splineT;
     private float bouncePhase;
     private float speedMultiplier = 1f;
+    private float baseMoveSpeed = 30f;
 
     private float slowTimer;
     private float slowMultiplier = 1f;
@@ -143,7 +149,17 @@ public class BTD8_Slime : MonoBehaviour
         if (started)
         {
             ApplyTypeVisuals();
+            moveSpeed = baseMoveSpeed * GetTypeSpeedMultiplier();
         }
+    }
+
+    private float GetTypeSpeedMultiplier()
+    {
+        if (slimeSpeedMultipliers != null && slimeSpeedMultipliers.TryGetValue(Type, out float multiplier))
+        {
+            return Mathf.Max(0f, multiplier);
+        }
+        return 1f;
     }
 
     /// <summary>
@@ -161,6 +177,7 @@ public class BTD8_Slime : MonoBehaviour
 
     private void Awake()
     {
+        baseMoveSpeed = moveSpeed;
         CurrentHealth = maxHealth;
     }
 
@@ -190,7 +207,7 @@ public class BTD8_Slime : MonoBehaviour
         ApplyTypeVisuals();
         rootRestPosition = transform.position;
         ApplySplinePosition();
-        moveSpeed *= slimeSpeedMultipliers[Type];
+        moveSpeed = baseMoveSpeed * GetTypeSpeedMultiplier();
     }
 
     private void Update()
@@ -353,9 +370,9 @@ public class BTD8_Slime : MonoBehaviour
             }
         }
 
-        if (splineContainer == null)
+        if (splineContainer == null || !BTD8SplineUtility.IsUsable(splineContainer))
         {
-            splineContainer = FindFirstObjectByType<SplineContainer>();
+            splineContainer = BTD8SplineUtility.FindUsableSpline();
         }
     }
 
@@ -417,7 +434,12 @@ public class BTD8_Slime : MonoBehaviour
 
         if (bounceVisualRoot != null)
         {
-            bounceVisualRoot.localPosition = visualRestLocalPosition + bounceVisualRoot.InverseTransformVector(worldOffset);
+            // localPosition is expressed in the parent (slime root) space, so
+            // convert the world-space hop using the root transform rather than
+            // the scaled visual child. This keeps the bounce anchored to the
+            // spline track instead of drifting/floating above it.
+            Vector3 localOffset = transform.InverseTransformVector(worldOffset);
+            bounceVisualRoot.localPosition = visualRestLocalPosition + localOffset;
         }
         else if (splineContainer != null)
         {
@@ -596,6 +618,29 @@ public class BTD8_Slime : MonoBehaviour
         {
             rainbowVisualsActive = true;
             rainbowRenderers = renderers;
+        }
+    }
+
+    /// <summary>
+    /// Standard BTD lives lost when a slime of this type leaks (its full RBE,
+    /// including children it would have spawned).
+    /// </summary>
+    public static int GetLivesCost(SlimeType type)
+    {
+        switch (type)
+        {
+            case SlimeType.Red: return 1;
+            case SlimeType.Blue: return 2;
+            case SlimeType.Green: return 3;
+            case SlimeType.Yellow: return 4;
+            case SlimeType.Pink: return 5;
+            case SlimeType.Black: return 11;
+            case SlimeType.White: return 11;
+            case SlimeType.Purple: return 11;
+            case SlimeType.Lead: return 23;
+            case SlimeType.Zebra: return 23;
+            case SlimeType.Rainbow: return 47;
+            default: return 1;
         }
     }
 

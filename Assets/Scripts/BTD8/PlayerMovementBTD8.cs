@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem; 
+using UnityEngine.Splines;
 
 public class PlayerMovementBTD8 : MonoBehaviour
 {
@@ -122,6 +123,47 @@ public class PlayerMovementBTD8 : MonoBehaviour
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int ColorId = Shader.PropertyToID("_Color");
 
+    [Header("Selection Overlays")]
+    [SerializeField] private Color rangeSphereColor = new Color(0.2f, 0.75f, 1f, 0.1f);
+    [SerializeField] private Color noPlaceSphereColor = new Color(1f, 0.35f, 0.2f, 0.14f);
+    [SerializeField] private Color splineHittableColor = new Color(1f, 0.86f, 0.2f, 0.95f);
+    [SerializeField] private Color directionalAimColor = new Color(1f, 0.3f, 0.25f, 0.9f);
+    [SerializeField, Range(64, 800)] private int splineSampleCount = 360;
+
+    private TowerBase selectedTower;
+    private GameObject rangeSphereInstance;
+    private GameObject noPlaceSphereInstance;
+    private LineRenderer rangeRingLine;
+    private LineRenderer noPlaceRingLine;
+    private Material rangeOverlayMaterial;
+    private Material noPlaceOverlayMaterial;
+    private Material overlayLineMaterial;
+    private readonly List<LineRenderer> splineHighlightLines = new List<LineRenderer>();
+    private readonly List<Vector3> overlaySplineSamples = new List<Vector3>();
+    private SplineContainer overlaySplineContainer;
+    private bool overlaySplineSamplesDirty = true;
+    private bool splineHighlightDirty = true;
+    private float nextSplineRecomputeTime;
+    private float lastRangeVisual = -1f;
+    private float lastNoPlaceVisual = -1f;
+
+    private TowerBase directionalAimTower;
+    private TowerBase.Targeting directionalAimPreviousTargeting;
+    private Vector3 directionalAimPreviousDirection;
+    private bool cursorModeBeforeDirectionalAim;
+    private float directionalAimInputBlockUntil;
+    private LineRenderer directionalAimLine;
+
+    private TowerBase movingTower;
+    private Vector3 moveOriginalPosition;
+    private Quaternion moveOriginalRotation;
+    private bool towerMoveActive;
+    private bool moveHasValidPlacement;
+    private bool cursorModeBeforeTowerMove;
+    private float moveInputBlockUntil;
+    private float selectionEscapeBlockUntil;
+
+    public bool BlockSelectionEscape => Time.unscaledTime < selectionEscapeBlockUntil;
     public IReadOnlyList<GameObject> PlacedTowers => placedTowers;
     public GameObject BasicTowerPrefab => basicTower;
     public bool CursorModeUnlocked { get; private set; }
@@ -132,8 +174,22 @@ public class PlayerMovementBTD8 : MonoBehaviour
     public Vector3 PlacementPoint => towerPlacementPoint;
     public Quaternion PlacementRotation => towerPlacementRotation;
     public string PlacementTowerName => placementTowerName;
+    public TowerBase SelectedTower => selectedTower;
+    public bool DirectionalAimActive => directionalAimTower != null;
+    public bool TowerMoveActive => towerMoveActive;
+    public bool IsTowerAtCrosshair(out TowerBase tower)
+    {
+        tower = null;
+        Camera cam = CachedMainCamera;
+        if (cam == null)
+        {
+            return false;
+        }
+        return TryRaycastTower(new Ray(cam.transform.position, cam.transform.forward), out tower);
+    }
 
     public event Action PlaceRequested;
+    public event Action<TowerBase> TowerSelectionChanged;
 
     private float cameraPitch;
 
@@ -201,6 +257,7 @@ public class PlayerMovementBTD8 : MonoBehaviour
             bodySlamSound.SetActive(true);
         }
         HidePlacementIndicator();
+        HideOverlays();
         timeSinceLastKick = 0;
         timeSinceGrounded = 0;
         timeSinceLanded = 0;
@@ -210,11 +267,24 @@ public class PlayerMovementBTD8 : MonoBehaviour
     private void OnDisable()
     {
         HidePlacementIndicator();
+        HideOverlays();
+    }
+
+    private void OnDestroy()
+    {
+        if (selectedTower != null)
+        {
+            selectedTower.OnUpgraded -= HandleSelectedTowerChanged;
+            selectedTower.OnAbilityActivated -= HandleSelectedTowerChanged;
+        }
+        DestroyOverlayObjects();
     }
 
     void Update()
     {
-        if (Input.GetKeyDown(cursorModeToggleKey))
+        if (Input.GetKeyDown(cursorModeToggleKey)
+            && directionalAimTower == null
+            && !towerMoveActive)
         {
             ToggleCursorMode();
         }
@@ -223,6 +293,7 @@ public class PlayerMovementBTD8 : MonoBehaviour
         {
             if (!controller.enabled || movementLocked) {
                 HidePlacementIndicator();
+                HideOverlays();
                 return;
             }
             groundedPlayer = IsGrounded();
@@ -233,7 +304,22 @@ public class PlayerMovementBTD8 : MonoBehaviour
             {
                 rotationHelper();
             }
-            UpdateTowerPlacement();
+
+            if (directionalAimTower != null)
+            {
+                UpdateDirectionalAim();
+            }
+            else if (towerMoveActive)
+            {
+                UpdateTowerMove();
+            }
+            else
+            {
+                UpdateTowerPlacement();
+                HandleTowerSelectionInput();
+            }
+            UpdateOverlays();
+
             timeSinceLastKick += Time.deltaTime;
 
             if (Input.GetKeyDown(KeyCode.R)) {
@@ -368,10 +454,11 @@ public class PlayerMovementBTD8 : MonoBehaviour
         }
 
         bool didJump = false;
+        bool canJump = directionalAimTower == null && !towerMoveActive;
 
-        if (Input.GetKeyDown(KeyCode.Space)
+        if (canJump && (Input.GetKeyDown(KeyCode.Space)
             || (autoBunnyHopping && Input.GetKey(KeyCode.Space))
-            || (MobileSuperCheat.Instance != null && MobileSuperCheat.Instance.jumpPressed))
+            || (MobileSuperCheat.Instance != null && MobileSuperCheat.Instance.jumpPressed)))
         {
             jumpBufferCounter = jumpBufferTime;
             didJump = true;
@@ -455,6 +542,17 @@ public class PlayerMovementBTD8 : MonoBehaviour
     }
     void HorizontalMovementHelper() {
         //simplified friction
+
+        if (directionalAimTower != null || towerMoveActive)
+        {
+            playerVelocity.x = 0f;
+            playerVelocity.z = 0f;
+            if (leftLeg != null) ApplyRotation(leftLeg.transform, 0);
+            if (rightLeg != null) ApplyRotation(rightLeg.transform, 0);
+            if (leftArm != null) ApplyRotation(leftArm.transform, 0);
+            if (rightArm != null) ApplyRotation(rightArm.transform, 0);
+            return;
+        }
 
         float diffFOV = math.abs(fastFieldOfView - defaultFieldOfView);
         Vector3 inputDirection = Vector3.zero;
@@ -710,6 +808,15 @@ public class PlayerMovementBTD8 : MonoBehaviour
 
     public void BeginTowerPlacement(string towerName, GameObject towerPrefab)
     {
+        if (directionalAimTower != null)
+        {
+            CancelDirectionalAim();
+        }
+        if (towerMoveActive)
+        {
+            CancelTowerMove();
+        }
+
         placementModeActive = true;
         placementTowerName = towerName;
         placementTowerPrefab = towerPrefab != null ? towerPrefab : basicTower;
@@ -795,7 +902,7 @@ public class PlayerMovementBTD8 : MonoBehaviour
             forward = Vector3.forward;
         }
         towerPlacementRotation = Quaternion.LookRotation(forward.normalized, hit.normal);
-        towerPlacementValid = IsTowerPlacementValid(hit.point, hit.normal);
+        towerPlacementValid = IsTowerPlacementValid(hit.point, hit.normal, GetCurrentPlacementRadius(), null);
 
         if (placementIndicatorInstance != null)
         {
@@ -806,10 +913,17 @@ public class PlayerMovementBTD8 : MonoBehaviour
             ApplyTowerIndicatorTint(towerPlacementValid);
         }
 
-        // In locked FPS mode left-click confirms placement. In free-cursor mode use
-        // the Place button on the selected card instead.
-        if (!CursorModeUnlocked && Input.GetKeyDown(pushKey) && towerPlacementValid)
+        // In locked FPS mode left-click (or mobile Interact) confirms placement. In
+        // free-cursor mode use the Place button on the selected card instead.
+        bool mobileConfirm = MobileSuperCheat.Instance != null
+            && MobileSuperCheat.Instance.mobileSuperCheat
+            && MobileSuperCheat.Instance.interactPressed;
+        if (!CursorModeUnlocked && (Input.GetKeyDown(pushKey) || mobileConfirm) && towerPlacementValid)
         {
+            if (mobileConfirm)
+            {
+                MobileSuperCheat.Instance.interactPressed = false;
+            }
             PlaceRequested?.Invoke();
         }
     }
@@ -940,14 +1054,40 @@ public class PlayerMovementBTD8 : MonoBehaviour
         }
     }
 
-    private bool IsTowerPlacementValid(Vector3 point, Vector3 normal)
+    private float GetCurrentPlacementRadius()
+    {
+        TowerDefinition definition = BTD8_TowerCatalog.Get(placementTowerName);
+        if (definition != null)
+        {
+            return Mathf.Max(1f, definition.physicalRadius);
+        }
+        TowerBase prefabTower = placementTowerPrefab != null ? placementTowerPrefab.GetComponent<TowerBase>() : null;
+        if (prefabTower != null)
+        {
+            return prefabTower.PlacementRadius;
+        }
+        return Mathf.Max(1f, towerFootprintRadius);
+    }
+
+    private float GetCurrentPlacementRange()
+    {
+        TowerDefinition definition = BTD8_TowerCatalog.Get(placementTowerName);
+        if (definition != null)
+        {
+            return Mathf.Max(0.5f, definition.range);
+        }
+        TowerBase prefabTower = placementTowerPrefab != null ? placementTowerPrefab.GetComponent<TowerBase>() : null;
+        return prefabTower != null ? Mathf.Max(0.5f, prefabTower.range) : 50f;
+    }
+
+    private bool IsTowerPlacementValid(Vector3 point, Vector3 normal, float candidateRadius, TowerBase ignoreTower)
     {
         if (normal.y < minPlacementNormalY)
         {
             return false;
         }
 
-        float spacing = Mathf.Max(minTowerSpacing, towerFootprintRadius * 2f);
+        candidateRadius = Mathf.Max(1f, candidateRadius);
         Vector3 flatPoint = new Vector3(point.x, 0f, point.z);
 
         for (int i = placedTowers.Count - 1; i >= 0; i--)
@@ -958,9 +1098,16 @@ public class PlayerMovementBTD8 : MonoBehaviour
                 placedTowers.RemoveAt(i);
                 continue;
             }
+            TowerBase towerBase = tower.GetComponent<TowerBase>();
+            if (ignoreTower != null && (towerBase == ignoreTower || tower == ignoreTower.gameObject))
+            {
+                continue;
+            }
 
+            float existingRadius = towerBase != null ? towerBase.PlacementRadius : Mathf.Max(1f, towerFootprintRadius);
+            float minDistance = candidateRadius + existingRadius;
             Vector3 flatTower = new Vector3(tower.transform.position.x, 0f, tower.transform.position.z);
-            if (Vector3.Distance(flatPoint, flatTower) < spacing)
+            if (Vector3.Distance(flatPoint, flatTower) < minDistance)
             {
                 return false;
             }
@@ -972,7 +1119,7 @@ public class PlayerMovementBTD8 : MonoBehaviour
         for (int i = 0; i < existingTowers.Length; i++)
         {
             TowerBase existing = existingTowers[i];
-            if (existing == null)
+            if (existing == null || existing == ignoreTower)
             {
                 continue;
             }
@@ -982,8 +1129,10 @@ public class PlayerMovementBTD8 : MonoBehaviour
                 continue;
             }
 
+            float existingRadius = existing.PlacementRadius;
+            float minDistance = candidateRadius + existingRadius;
             Vector3 flatTower = new Vector3(existing.transform.position.x, 0f, existing.transform.position.z);
-            if (Vector3.Distance(flatPoint, flatTower) < spacing)
+            if (Vector3.Distance(flatPoint, flatTower) < minDistance)
             {
                 return false;
             }
@@ -992,7 +1141,7 @@ public class PlayerMovementBTD8 : MonoBehaviour
         if (controller != null)
         {
             Vector3 flatPlayer = new Vector3(transform.position.x, 0f, transform.position.z);
-            if (Vector3.Distance(flatPoint, flatPlayer) < towerFootprintRadius + controller.radius)
+            if (Vector3.Distance(flatPoint, flatPlayer) < candidateRadius + controller.radius)
             {
                 return false;
             }
@@ -1033,6 +1182,846 @@ public class PlayerMovementBTD8 : MonoBehaviour
             {
                 r.SetPropertyBlock(towerIndicatorBlock);
             }
+        }
+    }
+
+    // ============================
+    // TOWER SELECTION / OVERLAYS / AIM / MOVE
+    // ============================
+
+    public bool TryRaycastTower(Ray ray, out TowerBase tower)
+    {
+        tower = null;
+        RaycastHit[] hits = Physics.RaycastAll(ray, 10000f, ~0, QueryTriggerInteraction.Ignore);
+        if (hits == null || hits.Length == 0)
+        {
+            return false;
+        }
+        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider collider = hits[i].collider;
+            if (collider == null)
+            {
+                continue;
+            }
+            if (collider.transform.IsChildOf(transform))
+            {
+                continue;
+            }
+            if (placementIndicatorInstance != null &&
+                collider.transform.IsChildOf(placementIndicatorInstance.transform))
+            {
+                continue;
+            }
+            if (collider.GetComponentInParent<BTD8_Slime>() != null)
+            {
+                continue;
+            }
+            if (collider.GetComponentInParent<PlayerMovementBTD8>() != null)
+            {
+                continue;
+            }
+            TowerBase found = collider.GetComponentInParent<TowerBase>();
+            if (found != null)
+            {
+                tower = found;
+                return true;
+            }
+            return false;
+        }
+        return false;
+    }
+
+    public void SetSelectedTower(TowerBase tower)
+    {
+        if (selectedTower == tower)
+        {
+            splineHighlightDirty = true;
+            return;
+        }
+
+        if (directionalAimTower != null)
+        {
+            CancelDirectionalAim();
+        }
+        if (towerMoveActive)
+        {
+            CancelTowerMove();
+        }
+
+        if (selectedTower != null)
+        {
+            selectedTower.OnUpgraded -= HandleSelectedTowerChanged;
+            selectedTower.OnAbilityActivated -= HandleSelectedTowerChanged;
+        }
+        selectedTower = tower;
+        if (selectedTower != null)
+        {
+            selectedTower.OnUpgraded += HandleSelectedTowerChanged;
+            selectedTower.OnAbilityActivated += HandleSelectedTowerChanged;
+        }
+        splineHighlightDirty = true;
+        overlaySplineSamplesDirty = true;
+        lastRangeVisual = -1f;
+        lastNoPlaceVisual = -1f;
+        TowerSelectionChanged?.Invoke(selectedTower);
+    }
+
+    private void HandleTowerSelectionInput()
+    {
+        if (placementModeActive || movementLocked)
+        {
+            return;
+        }
+        if (!Input.GetKeyDown(KeyCode.Mouse0))
+        {
+            return;
+        }
+
+        Camera cam = CachedMainCamera;
+        if (cam == null)
+        {
+            return;
+        }
+
+        Ray ray;
+        if (CursorModeUnlocked)
+        {
+            if (IsPointerOverUi())
+            {
+                return;
+            }
+            ray = cam.ScreenPointToRay(Input.mousePosition);
+        }
+        else
+        {
+            ray = new Ray(cam.transform.position, cam.transform.forward);
+        }
+
+        if (TryRaycastTower(ray, out TowerBase tower))
+        {
+            if (selectedTower != tower)
+            {
+                SetSelectedTower(tower);
+            }
+            // In locked FPS mode, selecting a tower unlocks the cursor so the
+            // upgrade panel can be used right away.
+            if (!CursorModeUnlocked)
+            {
+                SetCursorMode(true);
+            }
+        }
+        else if (selectedTower != null)
+        {
+            SetSelectedTower(null);
+        }
+    }
+
+    private static bool IsPointerOverUi()
+    {
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null)
+        {
+            return false;
+        }
+        if (eventSystem.IsPointerOverGameObject())
+        {
+            return true;
+        }
+        // Touch pointers have their own pointer ids, and on mobile the mouse
+        // pointer check above can miss taps coming from InputSystemUIInputModule.
+        if (Input.touchCount > 0)
+        {
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                if (eventSystem.IsPointerOverGameObject(Input.GetTouch(i).fingerId))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void HandleSelectedTowerChanged(TowerBase tower)
+    {
+        splineHighlightDirty = true;
+    }
+
+    public void BeginDirectionalAim(TowerBase tower)
+    {
+        if (tower == null)
+        {
+            return;
+        }
+        if (directionalAimTower == tower)
+        {
+            CancelDirectionalAim();
+            return;
+        }
+        if (directionalAimTower != null)
+        {
+            CancelDirectionalAim();
+        }
+        if (towerMoveActive)
+        {
+            CancelTowerMove();
+        }
+        if (placementModeActive)
+        {
+            CancelTowerPlacement();
+        }
+        if (selectedTower != tower)
+        {
+            SetSelectedTower(tower);
+        }
+
+        directionalAimTower = tower;
+        directionalAimPreviousTargeting = tower.targeting;
+        directionalAimPreviousDirection = tower.DirectionalAimDirection;
+        cursorModeBeforeDirectionalAim = CursorModeUnlocked;
+        if (CursorModeUnlocked)
+        {
+            SetCursorMode(false);
+        }
+        tower.SetTargeting(TowerBase.Targeting.Directional);
+        Vector3 dir = GetCameraAimDirection();
+        tower.SetDirectionalAim(dir);
+        directionalAimInputBlockUntil = Time.unscaledTime + 0.15f;
+        EnsureDirectionalAimLine();
+        UpdateDirectionalAimVisual(dir);
+        splineHighlightDirty = true;
+    }
+
+    public void CancelDirectionalAim()
+    {
+        if (directionalAimTower == null)
+        {
+            return;
+        }
+        EndDirectionalAim(false);
+    }
+
+    private void ConfirmDirectionalAim()
+    {
+        if (directionalAimTower == null)
+        {
+            return;
+        }
+        directionalAimTower.SetDirectionalAim(GetCameraAimDirection());
+        directionalAimTower.SetTargeting(TowerBase.Targeting.Directional);
+        EndDirectionalAim(true);
+    }
+
+    private void EndDirectionalAim(bool confirmed)
+    {
+        TowerBase tower = directionalAimTower;
+        directionalAimTower = null;
+        if (tower != null)
+        {
+            if (!confirmed)
+            {
+                tower.SetTargeting(directionalAimPreviousTargeting);
+                tower.SetDirectionalAim(directionalAimPreviousDirection);
+            }
+            else
+            {
+                tower.SetTargeting(TowerBase.Targeting.Directional);
+            }
+        }
+        if (directionalAimLine != null)
+        {
+            directionalAimLine.gameObject.SetActive(false);
+        }
+        SetCursorMode(cursorModeBeforeDirectionalAim);
+        directionalAimInputBlockUntil = Time.unscaledTime + 0.1f;
+        selectionEscapeBlockUntil = Time.unscaledTime + 0.15f;
+    }
+
+    private void UpdateDirectionalAim()
+    {
+        if (directionalAimTower == null)
+        {
+            return;
+        }
+        if (!directionalAimTower.gameObject.activeInHierarchy)
+        {
+            CancelDirectionalAim();
+            return;
+        }
+
+        Vector3 dir = GetCameraAimDirection();
+        directionalAimTower.SetDirectionalAim(dir);
+        UpdateDirectionalAimVisual(dir);
+        splineHighlightDirty = true;
+
+        if (Time.unscaledTime < directionalAimInputBlockUntil)
+        {
+            return;
+        }
+
+        bool mobileInteract = MobileSuperCheat.Instance != null
+            && MobileSuperCheat.Instance.mobileSuperCheat
+            && MobileSuperCheat.Instance.interactPressed;
+        bool confirm = Input.GetKeyDown(KeyCode.Mouse0)
+            || Input.GetKeyDown(KeyCode.Return)
+            || Input.GetKeyDown(KeyCode.KeypadEnter)
+            || mobileInteract;
+        if (confirm)
+        {
+            if (mobileInteract)
+            {
+                MobileSuperCheat.Instance.interactPressed = false;
+            }
+            ConfirmDirectionalAim();
+            return;
+        }
+        if (Input.GetKeyDown(KeyCode.Mouse1) || Input.GetKeyDown(KeyCode.Escape))
+        {
+            CancelDirectionalAim();
+        }
+    }
+
+    private Vector3 GetCameraAimDirection()
+    {
+        Camera cam = CachedMainCamera;
+        Vector3 forward = cam != null ? cam.transform.forward : transform.forward;
+        Vector3 flat = Vector3.ProjectOnPlane(forward, Vector3.up);
+        if (flat.sqrMagnitude < 0.0001f)
+        {
+            flat = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+        }
+        if (flat.sqrMagnitude < 0.0001f)
+        {
+            flat = Vector3.forward;
+        }
+        return flat.normalized;
+    }
+
+    private void EnsureDirectionalAimLine()
+    {
+        if (directionalAimLine == null)
+        {
+            GameObject lineObject = new GameObject("BTD8 Directional Aim Line");
+            directionalAimLine = lineObject.AddComponent<LineRenderer>();
+            directionalAimLine.useWorldSpace = true;
+            directionalAimLine.positionCount = 2;
+            directionalAimLine.startWidth = 0.7f;
+            directionalAimLine.endWidth = 0.15f;
+            directionalAimLine.numCapVertices = 2;
+            directionalAimLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            directionalAimLine.receiveShadows = false;
+            directionalAimLine.sharedMaterial = GetOverlayLineMaterial();
+            directionalAimLine.startColor = directionalAimColor;
+            directionalAimLine.endColor = directionalAimColor;
+        }
+        directionalAimLine.gameObject.SetActive(true);
+    }
+
+    private void UpdateDirectionalAimVisual(Vector3 dir)
+    {
+        if (directionalAimLine == null || directionalAimTower == null)
+        {
+            return;
+        }
+        Vector3 start = directionalAimTower.transform.position + Vector3.up * 2.5f;
+        float length = Mathf.Clamp(directionalAimTower.EffectiveRange, 8f, 140f);
+        directionalAimLine.SetPosition(0, start);
+        directionalAimLine.SetPosition(1, start + dir * length);
+    }
+
+    public void BeginTowerMove(TowerBase tower)
+    {
+        if (tower == null)
+        {
+            return;
+        }
+        if (towerMoveActive)
+        {
+            CancelTowerMove();
+        }
+        if (directionalAimTower != null)
+        {
+            CancelDirectionalAim();
+        }
+        if (placementModeActive)
+        {
+            CancelTowerPlacement();
+        }
+        if (selectedTower != tower)
+        {
+            SetSelectedTower(tower);
+        }
+
+        movingTower = tower;
+        moveOriginalPosition = tower.transform.position;
+        moveOriginalRotation = tower.transform.rotation;
+        towerMoveActive = true;
+        moveHasValidPlacement = false;
+        cursorModeBeforeTowerMove = CursorModeUnlocked;
+        if (CursorModeUnlocked)
+        {
+            SetCursorMode(false);
+        }
+        moveInputBlockUntil = Time.unscaledTime + 0.15f;
+    }
+
+    public void CancelTowerMove()
+    {
+        if (!towerMoveActive)
+        {
+            return;
+        }
+        EndTowerMove(false);
+    }
+
+    private void EndTowerMove(bool keepNewPosition)
+    {
+        TowerBase tower = movingTower;
+        movingTower = null;
+        towerMoveActive = false;
+        moveHasValidPlacement = false;
+        if (!keepNewPosition && tower != null)
+        {
+            tower.transform.SetPositionAndRotation(moveOriginalPosition, moveOriginalRotation);
+        }
+        splineHighlightDirty = true;
+        SetCursorMode(cursorModeBeforeTowerMove);
+        moveInputBlockUntil = Time.unscaledTime + 0.1f;
+        selectionEscapeBlockUntil = Time.unscaledTime + 0.15f;
+    }
+
+    private void UpdateTowerMove()
+    {
+        if (!towerMoveActive || movingTower == null)
+        {
+            EndTowerMove(false);
+            return;
+        }
+
+        Camera cam = CachedMainCamera;
+        if (cam != null)
+        {
+            Ray ray = new Ray(cam.transform.position, cam.transform.forward);
+            if (TryGetTowerPlacementHit(ray, out RaycastHit hit))
+            {
+                float radius = movingTower.PlacementRadius;
+                if (IsTowerPlacementValid(hit.point, hit.normal, radius, movingTower))
+                {
+                    Vector3 forward = Vector3.ProjectOnPlane(transform.forward, hit.normal);
+                    if (forward.sqrMagnitude < 0.0001f)
+                    {
+                        forward = Vector3.ProjectOnPlane(transform.up, hit.normal);
+                    }
+                    if (forward.sqrMagnitude < 0.0001f)
+                    {
+                        forward = Vector3.forward;
+                    }
+                    Quaternion rotation = Quaternion.LookRotation(forward.normalized, hit.normal);
+                    if ((movingTower.transform.position - hit.point).sqrMagnitude > 0.000001f)
+                    {
+                        movingTower.transform.position = hit.point;
+                        movingTower.transform.rotation = rotation;
+                        splineHighlightDirty = true;
+                    }
+                    moveHasValidPlacement = true;
+                }
+                else
+                {
+                    moveHasValidPlacement = false;
+                }
+            }
+            else
+            {
+                moveHasValidPlacement = false;
+            }
+        }
+
+        if (Time.unscaledTime < moveInputBlockUntil)
+        {
+            return;
+        }
+
+        bool mobileInteract = MobileSuperCheat.Instance != null
+            && MobileSuperCheat.Instance.mobileSuperCheat
+            && MobileSuperCheat.Instance.interactPressed;
+        bool confirm = Input.GetKeyDown(KeyCode.Mouse0)
+            || Input.GetKeyDown(KeyCode.Return)
+            || Input.GetKeyDown(KeyCode.KeypadEnter)
+            || mobileInteract;
+        if (confirm && moveHasValidPlacement)
+        {
+            if (mobileInteract)
+            {
+                MobileSuperCheat.Instance.interactPressed = false;
+            }
+            EndTowerMove(true);
+            return;
+        }
+        if (Input.GetKeyDown(KeyCode.Mouse1) || Input.GetKeyDown(KeyCode.Escape))
+        {
+            EndTowerMove(false);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Range / no-place / spline-hittable overlays
+    // ------------------------------------------------------------------
+    private void UpdateOverlays()
+    {
+        TowerBase tower = selectedTower;
+        if (tower != null && !tower.gameObject.activeInHierarchy)
+        {
+            SetSelectedTower(null);
+            tower = null;
+        }
+        if (tower != null)
+        {
+            ShowOverlayAt(tower.transform.position, tower.EffectiveRange, tower.PlacementRadius);
+            if (splineHighlightDirty && Time.unscaledTime >= nextSplineRecomputeTime)
+            {
+                RecomputeSplineHighlight(tower);
+                splineHighlightDirty = false;
+                float interval = directionalAimTower != null ? 0.08f : (towerMoveActive ? 0.12f : 0.02f);
+                nextSplineRecomputeTime = Time.unscaledTime + interval;
+            }
+            return;
+        }
+
+        if (towerMoveActive && movingTower != null)
+        {
+            ShowOverlayAt(movingTower.transform.position, movingTower.EffectiveRange, movingTower.PlacementRadius);
+            if (splineHighlightDirty && Time.unscaledTime >= nextSplineRecomputeTime)
+            {
+                RecomputeSplineHighlight(movingTower);
+                splineHighlightDirty = false;
+                nextSplineRecomputeTime = Time.unscaledTime + 0.12f;
+            }
+            return;
+        }
+
+        if (placementModeActive && hasPlacementTarget)
+        {
+            ShowOverlayAt(towerPlacementPoint, GetCurrentPlacementRange(), GetCurrentPlacementRadius());
+            ClearSplineHighlight();
+            return;
+        }
+
+        HideOverlays();
+        ClearSplineHighlight();
+    }
+
+    private void EnsureOverlayObjects()
+    {
+        if (rangeSphereInstance == null)
+        {
+            rangeSphereInstance = CreateOverlaySphere("BTD8 Range Sphere", rangeSphereColor, out rangeOverlayMaterial);
+        }
+        if (noPlaceSphereInstance == null)
+        {
+            noPlaceSphereInstance = CreateOverlaySphere("BTD8 No-Place Sphere", noPlaceSphereColor, out noPlaceOverlayMaterial);
+        }
+        if (rangeRingLine == null)
+        {
+            rangeRingLine = CreateOverlayRing("BTD8 Range Ring");
+        }
+        if (noPlaceRingLine == null)
+        {
+            noPlaceRingLine = CreateOverlayRing("BTD8 No-Place Ring");
+        }
+    }
+
+    private Material CreateOverlayMaterial(Color color)
+    {
+        Shader shader = Shader.Find("Sprites/Default");
+        if (shader == null)
+        {
+            shader = Shader.Find("Universal Render Pipeline/Unlit");
+        }
+        if (shader == null)
+        {
+            shader = Shader.Find("Unlit/Color");
+        }
+        if (shader == null)
+        {
+            shader = Shader.Find("Standard");
+        }
+        Material material = new Material(shader);
+        material.color = color;
+        if (material.HasProperty(BaseColorId))
+        {
+            material.SetColor(BaseColorId, color);
+        }
+        if (material.HasProperty(ColorId))
+        {
+            material.SetColor(ColorId, color);
+        }
+        material.renderQueue = 3000;
+        return material;
+    }
+
+    private GameObject CreateOverlaySphere(string objectName, Color color, out Material material)
+    {
+        GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        sphere.name = objectName;
+        Collider collider = sphere.GetComponent<Collider>();
+        if (collider != null)
+        {
+            Destroy(collider);
+        }
+        Renderer renderer = sphere.GetComponent<Renderer>();
+        material = CreateOverlayMaterial(color);
+        if (renderer != null)
+        {
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+        }
+        sphere.SetActive(false);
+        return sphere;
+    }
+
+    private LineRenderer CreateOverlayRing(string objectName)
+    {
+        GameObject ringObject = new GameObject(objectName);
+        LineRenderer line = ringObject.AddComponent<LineRenderer>();
+        line.useWorldSpace = true;
+        line.loop = true;
+        line.positionCount = 64;
+        line.startWidth = 0.5f;
+        line.endWidth = 0.5f;
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        line.receiveShadows = false;
+        line.sharedMaterial = GetOverlayLineMaterial();
+        line.enabled = false;
+        return line;
+    }
+
+    private Material GetOverlayLineMaterial()
+    {
+        if (overlayLineMaterial == null)
+        {
+            overlayLineMaterial = CreateOverlayMaterial(Color.white);
+        }
+        return overlayLineMaterial;
+    }
+
+    private void ShowOverlayAt(Vector3 center, float range, float noPlaceRadius)
+    {
+        EnsureOverlayObjects();
+
+        range = Mathf.Max(0.5f, range);
+        noPlaceRadius = Mathf.Max(0.5f, noPlaceRadius);
+
+        if (rangeSphereInstance != null)
+        {
+            rangeSphereInstance.SetActive(true);
+            rangeSphereInstance.transform.position = center;
+            float diameter = range * 2f;
+            rangeSphereInstance.transform.localScale = new Vector3(diameter, diameter, diameter);
+        }
+        if (noPlaceSphereInstance != null)
+        {
+            noPlaceSphereInstance.SetActive(true);
+            noPlaceSphereInstance.transform.position = center;
+            float diameter = noPlaceRadius * 2f;
+            noPlaceSphereInstance.transform.localScale = new Vector3(diameter, diameter, diameter);
+        }
+
+        UpdateOverlayRing(rangeRingLine, center, range, new Color(rangeSphereColor.r, rangeSphereColor.g, rangeSphereColor.b, 0.9f));
+        UpdateOverlayRing(noPlaceRingLine, center, noPlaceRadius, new Color(noPlaceSphereColor.r, noPlaceSphereColor.g, noPlaceSphereColor.b, 0.95f));
+        lastRangeVisual = range;
+        lastNoPlaceVisual = noPlaceRadius;
+    }
+
+    private void UpdateOverlayRing(LineRenderer line, Vector3 center, float radius, Color color)
+    {
+        if (line == null)
+        {
+            return;
+        }
+        line.enabled = true;
+        line.startColor = color;
+        line.endColor = color;
+        Vector3 ringCenter = center + Vector3.up * 0.12f;
+        int count = line.positionCount;
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (2f * Mathf.PI * i) / count;
+            Vector3 point = ringCenter + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+            line.SetPosition(i, point);
+        }
+    }
+
+    private void HideOverlays()
+    {
+        if (rangeSphereInstance != null)
+        {
+            rangeSphereInstance.SetActive(false);
+        }
+        if (noPlaceSphereInstance != null)
+        {
+            noPlaceSphereInstance.SetActive(false);
+        }
+        if (rangeRingLine != null)
+        {
+            rangeRingLine.enabled = false;
+        }
+        if (noPlaceRingLine != null)
+        {
+            noPlaceRingLine.enabled = false;
+        }
+        lastRangeVisual = -1f;
+        lastNoPlaceVisual = -1f;
+    }
+
+    private void RecomputeSplineHighlight(TowerBase tower)
+    {
+        ClearSplineHighlight();
+        if (tower == null)
+        {
+            return;
+        }
+
+        SplineContainer spline = BTD8SplineUtility.FindUsableSpline();
+        if (spline == null)
+        {
+            return;
+        }
+        if (overlaySplineSamplesDirty || overlaySplineContainer != spline || overlaySplineSamples.Count == 0)
+        {
+            overlaySplineContainer = spline;
+            BTD8SplineUtility.SampleSpline(spline, Mathf.Clamp(splineSampleCount, 64, 800), overlaySplineSamples);
+            overlaySplineSamplesDirty = false;
+        }
+        if (overlaySplineSamples.Count < 2)
+        {
+            return;
+        }
+
+        List<Vector3> run = new List<Vector3>();
+        for (int i = 0; i < overlaySplineSamples.Count; i++)
+        {
+            Vector3 sample = overlaySplineSamples[i];
+            if (tower.CanReachPoint(sample))
+            {
+                run.Add(sample + Vector3.up * 1.25f);
+            }
+            else if (run.Count > 0)
+            {
+                AddSplineHighlightRun(run);
+                run.Clear();
+            }
+        }
+        if (run.Count > 0)
+        {
+            AddSplineHighlightRun(run);
+        }
+    }
+
+    private void ClearSplineHighlight()
+    {
+        for (int i = 0; i < splineHighlightLines.Count; i++)
+        {
+            if (splineHighlightLines[i] != null)
+            {
+                splineHighlightLines[i].gameObject.SetActive(false);
+            }
+        }
+    }
+
+    private void AddSplineHighlightRun(List<Vector3> points)
+    {
+        if (points == null || points.Count < 2)
+        {
+            return;
+        }
+        LineRenderer line = null;
+        for (int i = 0; i < splineHighlightLines.Count; i++)
+        {
+            LineRenderer candidate = splineHighlightLines[i];
+            if (candidate != null && !candidate.gameObject.activeSelf)
+            {
+                line = candidate;
+                break;
+            }
+        }
+        if (line == null)
+        {
+            GameObject lineObject = new GameObject("BTD8 Spline Hit Highlight");
+            line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.loop = false;
+            line.startWidth = 0.85f;
+            line.endWidth = 0.85f;
+            line.numCapVertices = 2;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.sharedMaterial = GetOverlayLineMaterial();
+            line.startColor = splineHittableColor;
+            line.endColor = splineHittableColor;
+            splineHighlightLines.Add(line);
+        }
+        line.gameObject.SetActive(true);
+        line.startColor = splineHittableColor;
+        line.endColor = splineHittableColor;
+        line.positionCount = points.Count;
+        for (int i = 0; i < points.Count; i++)
+        {
+            line.SetPosition(i, points[i]);
+        }
+    }
+
+    private void DestroyOverlayObjects()
+    {
+        if (rangeSphereInstance != null)
+        {
+            Destroy(rangeSphereInstance);
+            rangeSphereInstance = null;
+        }
+        if (noPlaceSphereInstance != null)
+        {
+            Destroy(noPlaceSphereInstance);
+            noPlaceSphereInstance = null;
+        }
+        if (rangeRingLine != null)
+        {
+            Destroy(rangeRingLine.gameObject);
+            rangeRingLine = null;
+        }
+        if (noPlaceRingLine != null)
+        {
+            Destroy(noPlaceRingLine.gameObject);
+            noPlaceRingLine = null;
+        }
+        for (int i = 0; i < splineHighlightLines.Count; i++)
+        {
+            if (splineHighlightLines[i] != null)
+            {
+                Destroy(splineHighlightLines[i].gameObject);
+            }
+        }
+        splineHighlightLines.Clear();
+        if (directionalAimLine != null)
+        {
+            Destroy(directionalAimLine.gameObject);
+            directionalAimLine = null;
+        }
+        if (rangeOverlayMaterial != null)
+        {
+            Destroy(rangeOverlayMaterial);
+            rangeOverlayMaterial = null;
+        }
+        if (noPlaceOverlayMaterial != null)
+        {
+            Destroy(noPlaceOverlayMaterial);
+            noPlaceOverlayMaterial = null;
+        }
+        if (overlayLineMaterial != null)
+        {
+            Destroy(overlayLineMaterial);
+            overlayLineMaterial = null;
         }
     }
 

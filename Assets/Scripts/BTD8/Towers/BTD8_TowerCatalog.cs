@@ -51,14 +51,17 @@ public static class BTD8_TowerCatalog
             abilityName: "Overclock"));
 
         Add(Make(
-            "Pew", "Pew", "Single-target dart.",
+            "Pew", "Pew", "Fires a sequential burst of aimed shots.",
             75, 2, 1.0f, 60f, TowerBase.ProjectileType.Bullet,
+            projectileCount: 3,
+            firingPattern: TowerBase.FiringPattern.Pew, burstInterval: 0.12f,
             abilityName: "Rapid Volley"));
 
         Add(Make(
-            "Shotgun", "Shotgun", "Fires a cone of pellets.",
+            "Shotgun", "Shotgun", "Fires an aimed center pellet plus left/right pellets.",
             150, 1, 1.2f, 35f, TowerBase.ProjectileType.Bullet,
-            projectileCount: 6, spread: 35f,
+            projectileCount: 3, spread: 30f,
+            firingPattern: TowerBase.FiringPattern.Shotgun,
             abilityName: "Buckshot Storm"));
 
         Add(Make(
@@ -80,9 +83,9 @@ public static class BTD8_TowerCatalog
             abilityName: "Focus Fire"));
 
         Add(Make(
-            "Cannon", "Cannon", "Explosive splash. Cannot damage Black or Zebra.",
+            "Cannon", "Cannon", "Large explosive splash. Cannot damage Black or Zebra.",
             200, 3, 2.0f, 60f, TowerBase.ProjectileType.Bomb,
-            explosionRadius: 12f,
+            explosionRadius: 25f,
             abilityName: "Cluster Barrage"));
 
         Add(Make(
@@ -98,9 +101,10 @@ public static class BTD8_TowerCatalog
             abilityName: "Suppressing Fire"));
 
         Add(Make(
-            "Ring", "Ring", "Fires projectiles in every direction.",
+            "Ring", "Ring", "Fires an aimed ring of rays that sweep the track.",
             900, 2, 1.2f, 50f, TowerBase.ProjectileType.Fire,
-            projectileCount: 8, radialSpread: true, pierce: 1,
+            projectileCount: 8, pierce: 1,
+            firingPattern: TowerBase.FiringPattern.Ring,
             abilityName: "Ring of Fire"));
 
         // Example of a Path 4 tier 4 upgrade overriding the projectile type:
@@ -110,6 +114,20 @@ public static class BTD8_TowerCatalog
         {
             magician.path4Upgrades[3].overrideProjectileType = true;
             magician.path4Upgrades[3].projectileType = TowerBase.ProjectileType.Omni;
+        }
+
+        // Pew's sequential shot count grows with its special path upgrades.
+        TowerDefinition pew = Get("Pew");
+        if (pew != null && pew.path4Upgrades != null)
+        {
+            if (pew.path4Upgrades.Length > 0 && pew.path4Upgrades[0] != null)
+            {
+                pew.path4Upgrades[0].projectileCountBonus = Mathf.Max(pew.path4Upgrades[0].projectileCountBonus, 1);
+            }
+            if (pew.path4Upgrades.Length > 2 && pew.path4Upgrades[2] != null)
+            {
+                pew.path4Upgrades[2].projectileCountBonus += 1;
+            }
         }
     }
 
@@ -131,6 +149,9 @@ public static class BTD8_TowerCatalog
         int projectileCount = 1,
         float spread = 0f,
         bool radialSpread = false,
+        TowerBase.FiringPattern firingPattern = TowerBase.FiringPattern.Single,
+        float burstInterval = 0.12f,
+        float directionalAimConeAngle = 35f,
         float explosionRadius = 0f,
         float pierceRadius = 1.5f,
         float slowFactor = 0f,
@@ -155,6 +176,9 @@ public static class BTD8_TowerCatalog
             physicalRadius = 5f,
             projectileType = projectileType,
             defaultTargeting = TowerBase.Targeting.First,
+            firingPattern = firingPattern,
+            burstInterval = Mathf.Max(0f, burstInterval),
+            directionalAimConeAngle = Mathf.Clamp(directionalAimConeAngle, 1f, 180f),
             pierce = pierce,
             pierceRadius = pierceRadius,
             projectileCount = Mathf.Max(1, projectileCount),
@@ -200,7 +224,7 @@ public static class BTD8_TowerCatalog
         }
         else
         {
-            def.path2Ranges = new float[4] { r * 1.15f, r * 1.3f, r * 1.5f, r * 1.8f };
+            def.path2Ranges = new float[4] { r * 1.2f, r * 1.5f, r * 2f, r * 3f };
         }
         def.path2Costs = Costs(c, 0.6f, 1.2f, 2.5f, 6f);
 
@@ -212,7 +236,7 @@ public static class BTD8_TowerCatalog
             Mathf.Max(0.02f, f * 0.5f),
             Mathf.Max(0.02f, f * 0.35f)
         };
-        def.path3Costs = Costs(c, 0.8f, 1.6f, 3.5f, 9f);
+        def.path3Costs = Costs(c, 0.6f, 0.9f, 1.5f, 3f);
 
         def.path4Upgrades = new SpecialUpgradeTier[4]
         {

@@ -40,6 +40,7 @@ public class BTD8_Card_Manager : MonoBehaviour
     public int SelectedHandIndex { get; private set; } = -1;
     public bool HasSelection => SelectedHandIndex >= 0 && hand != null && SelectedHandIndex < hand.Length && !string.IsNullOrEmpty(hand[SelectedHandIndex]);
     public string SelectedTowerName => HasSelection ? hand[SelectedHandIndex] : null;
+    public TowerBase SelectedTower { get; private set; }
     public string StatusMessage { get; private set; } = "";
     public float StatusMessageUntil { get; private set; }
     public BTD8_Card_UI CardUI { get; private set; }
@@ -49,6 +50,7 @@ public class BTD8_Card_Manager : MonoBehaviour
     public event Action OnStateChanged;
 
     private bool subscribedToPlayer;
+    private bool subscribedToTowerSelection;
 
     private void Awake()
     {
@@ -85,6 +87,12 @@ public class BTD8_Card_Manager : MonoBehaviour
             playerMovement.PlaceRequested += PlaceSelected;
             subscribedToPlayer = true;
         }
+        if (playerMovement != null && !subscribedToTowerSelection)
+        {
+            playerMovement.TowerSelectionChanged += HandleTowerSelectionChanged;
+            subscribedToTowerSelection = true;
+            SelectedTower = playerMovement.SelectedTower;
+        }
 
         CardUI = GetComponent<BTD8_Card_UI>();
         if (CardUI == null)
@@ -102,6 +110,11 @@ public class BTD8_Card_Manager : MonoBehaviour
         {
             playerMovement.PlaceRequested -= PlaceSelected;
             subscribedToPlayer = false;
+        }
+        if (playerMovement != null && subscribedToTowerSelection)
+        {
+            playerMovement.TowerSelectionChanged -= HandleTowerSelectionChanged;
+            subscribedToTowerSelection = false;
         }
     }
 
@@ -219,6 +232,12 @@ public class BTD8_Card_Manager : MonoBehaviour
         if (string.IsNullOrEmpty(card))
         {
             return;
+        }
+
+        // Selecting a hand card leaves the tower upgrade view.
+        if (SelectedTower != null && playerMovement != null)
+        {
+            playerMovement.SetSelectedTower(null);
         }
 
         SelectedHandIndex = handIndex;
@@ -378,6 +397,159 @@ public class BTD8_Card_Manager : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
+    // Tower selection / upgrades / utilities
+    // ------------------------------------------------------------------
+    private void HandleTowerSelectionChanged(TowerBase tower)
+    {
+        if (SelectedTower == tower)
+        {
+            return;
+        }
+
+        if (tower != null && HasSelection)
+        {
+            SelectedHandIndex = -1;
+            if (playerMovement != null)
+            {
+                playerMovement.CancelTowerPlacement();
+            }
+        }
+
+        SelectedTower = tower;
+        SetStatus("");
+        NotifyStateChanged();
+    }
+
+    public void CloseTowerSelection()
+    {
+        if (playerMovement != null)
+        {
+            playerMovement.SetSelectedTower(null);
+        }
+    }
+
+    public bool TryUpgradeSelected(int pathIndex)
+    {
+        if (SelectedTower == null)
+        {
+            return false;
+        }
+        if (!SelectedTower.CanPurchaseUpgrade(pathIndex, out string reason))
+        {
+            SetStatus(reason);
+            NotifyStateChanged();
+            return false;
+        }
+        if (!SelectedTower.TryUpgradePath(pathIndex))
+        {
+            SetStatus("Upgrade failed.");
+            NotifyStateChanged();
+            return false;
+        }
+        SetStatus(GetPathName(pathIndex) + " upgraded!");
+        NotifyStateChanged();
+        return true;
+    }
+
+    public void ActivateSelectedAbility()
+    {
+        if (SelectedTower == null)
+        {
+            return;
+        }
+        if (!SelectedTower.HasAbility)
+        {
+            SetStatus("Unlock Special tier IV first.");
+            NotifyStateChanged();
+            return;
+        }
+        if (!SelectedTower.ActivateAbility())
+        {
+            SetStatus(SelectedTower.AbilityActive ? "Ability already active." : "Ability on cooldown.");
+            NotifyStateChanged();
+            return;
+        }
+        SetStatus(SelectedTower.AbilityName + " activated!");
+        NotifyStateChanged();
+    }
+
+    public void CycleSelectedTargeting()
+    {
+        if (SelectedTower == null)
+        {
+            return;
+        }
+        SelectedTower.CycleTargeting();
+        SetStatus("Targeting: " + SelectedTower.targeting);
+        NotifyStateChanged();
+    }
+
+    public void BeginSelectedDirectionalAim()
+    {
+        if (SelectedTower == null || playerMovement == null)
+        {
+            return;
+        }
+        playerMovement.BeginDirectionalAim(SelectedTower);
+        if (playerMovement.DirectionalAimActive)
+        {
+            SetStatus("Aim mode: look around, LMB/Interact confirm, RMB/Esc cancel.");
+        }
+        else
+        {
+            SetStatus("Aim mode cancelled.");
+        }
+        NotifyStateChanged();
+    }
+
+    public void BeginSelectedTowerMove()
+    {
+        if (SelectedTower == null || playerMovement == null)
+        {
+            return;
+        }
+        playerMovement.BeginTowerMove(SelectedTower);
+        if (playerMovement.TowerMoveActive)
+        {
+            SetStatus("Move mode: aim at the ground, LMB/Interact confirm, RMB/Esc cancel.");
+        }
+        else
+        {
+            SetStatus("Move mode cancelled.");
+        }
+        NotifyStateChanged();
+    }
+
+    public void SetMoney(int amount)
+    {
+        if (gameManager == null)
+        {
+            gameManager = BTD8_Game_Manager.Instance;
+        }
+        if (gameManager == null)
+        {
+            SetStatus("No game manager found.");
+            NotifyStateChanged();
+            return;
+        }
+        gameManager.SetMoney(amount);
+        SetStatus("Money set to $" + gameManager.Money);
+        NotifyStateChanged();
+    }
+
+    public static string GetPathName(int pathIndex)
+    {
+        switch (pathIndex)
+        {
+            case TowerBase.DamagePath: return "Damage";
+            case TowerBase.RangePath: return "Range";
+            case TowerBase.FireRatePath: return "Fire Rate";
+            case TowerBase.SpecialPath: return "Special";
+            default: return "Upgrade";
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Tower info / prefab lookup
     // ------------------------------------------------------------------
     public int GetTowerCost(string towerName)
@@ -465,6 +637,18 @@ public class BTD8_Card_Manager : MonoBehaviour
             StatusMessageUntil = 0f;
         }
 
+        // While the set-money numeric entry is open (or just closed via Esc),
+        // its keys belong to the UI.
+        if (CardUI != null && (CardUI.MoneyEntryOpen || CardUI.MoneyEntryInputBlocked))
+        {
+            return;
+        }
+        // Aim/move modes own their confirm/cancel keys (handled by PlayerMovementBTD8).
+        if (playerMovement != null && (playerMovement.DirectionalAimActive || playerMovement.TowerMoveActive))
+        {
+            return;
+        }
+
         // Optional keyboard shortcuts (work in both cursor and locked modes).
         if (!HasSelection)
         {
@@ -475,6 +659,13 @@ public class BTD8_Card_Manager : MonoBehaviour
                     SelectCard(i);
                     break;
                 }
+            }
+
+            if (SelectedTower != null
+                && Input.GetKeyDown(KeyCode.Escape)
+                && (playerMovement == null || !playerMovement.BlockSelectionEscape))
+            {
+                CloseTowerSelection();
             }
         }
         else

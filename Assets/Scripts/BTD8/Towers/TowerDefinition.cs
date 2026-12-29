@@ -67,10 +67,15 @@ public class TowerDefinition
     public TowerBase.ProjectileType projectileType = TowerBase.ProjectileType.Bullet;
 
     [Header("Tower-Specific Parameters")]
+    public TowerBase.FiringPattern firingPattern = TowerBase.FiringPattern.Single;
     public int projectileCount = 1;
     [Tooltip("Total cone angle in degrees for multi-projectile towers.")]
     public float projectileSpreadAngle = 0f;
-    [Tooltip("When true projectiles are distributed evenly around the tower (Ring).")]
+    [Tooltip("Delay between sequential shots for Pew-style bursts.")]
+    public float burstInterval = 0.12f;
+    [Tooltip("Half-angle of the cone used by Directional targeting.")]
+    public float directionalAimConeAngle = 35f;
+    [Tooltip("Legacy radial flag kept for serialized data compatibility.")]
     public bool radialSpread = false;
     public float explosionRadius = 0f;
     public float pierceRadius = 1.5f;

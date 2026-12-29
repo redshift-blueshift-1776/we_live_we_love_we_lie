@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Splines;
 
 public class TowerBase : MonoBehaviour
 {
@@ -23,6 +24,14 @@ public class TowerBase : MonoBehaviour
         Omni // Omni can damage anything
     }
 
+    public enum FiringPattern
+    {
+        Single,  // One aimed projectile per attack.
+        Shotgun, // Aimed center projectile plus plane-rotated side rays intersected with the spline.
+        Pew,     // Sequential aimed projectiles with a delay between each shot.
+        Ring     // Aimed ring of projectiles (45 degrees apart for 8), rays intersected with the spline.
+    }
+
     public const int DamagePath = 0;
     public const int RangePath = 1;
     public const int FireRatePath = 2;
@@ -42,8 +51,14 @@ public class TowerBase : MonoBehaviour
     public ProjectileType projectileType;
 
     [Header("Tower-Specific Parameters")]
+    public FiringPattern firingPattern = FiringPattern.Single;
     public int projectileCount = 1;
+    [Tooltip("Total cone angle in degrees for Shotgun-style patterns.")]
     public float projectileSpreadAngle = 0f;
+    [Tooltip("Delay between sequential shots for Pew-style bursts.")]
+    [Min(0f)] public float burstInterval = 0.12f;
+    [Tooltip("Half-angle of the cone in which Directional targeting will acquire slimes.")]
+    [Range(1f, 180f)] public float directionalAimConeAngle = 35f;
     public bool radialSpread = false;
     public float explosionRadius = 0f;
     public float pierceRadius = 1.5f;
@@ -67,6 +82,8 @@ public class TowerBase : MonoBehaviour
     [SerializeField] private LayerMask lineOfSightMask = ~0;
     [SerializeField] private bool showTracers = true;
     [SerializeField] private float tracerDuration = 0.06f;
+    [Tooltip("Horizontal distance from a spline/ray intersection at which a slime is considered hit.")]
+    [SerializeField, Min(0.1f)] private float splineHitRadius = 4f;
 
     [Header("Abilities (Path 4 Tier 4)")]
     [SerializeField] private float abilityDuration = 8f;
@@ -106,6 +123,13 @@ public class TowerBase : MonoBehaviour
     public ProjectileType EffectiveProjectileType { get; private set; }
 
     public BTD8_Slime CurrentTarget { get; private set; }
+    public Vector3 DirectionalAimDirection => directionalAimDirection;
+    public FiringPattern Pattern => firingPattern;
+    public float PlacementRadius => Mathf.Max(1f, physicalRadius);
+    public float AimHeight => targetAimHeight;
+    public float DirectionalAimConeAngle => directionalAimConeAngle;
+    public Vector3 LineOfSightOrigin => GetMuzzlePosition();
+    public bool IsBursting => burstShotsRemaining > 0;
     public float AbilityCooldownRemaining { get; private set; }
     public float AbilityTimeRemaining => abilityBuffRemaining;
     public bool HasAbility => GetUpgradeTier(SpecialPath) >= MaxTier;
@@ -150,6 +174,12 @@ public class TowerBase : MonoBehaviour
     private float abilityBuffRemaining;
     private bool updateScheduled;
 
+    private Vector3 directionalAimDirection = Vector3.forward;
+    private int burstShotsRemaining;
+    private float burstTimer;
+    private List<Vector3> cachedSplineSamples;
+    private SplineContainer cachedSplineContainer;
+
     private static Material sharedTracerMaterial;
 
     // ------------------------------------------------------------------
@@ -157,6 +187,7 @@ public class TowerBase : MonoBehaviour
     // ------------------------------------------------------------------
     private void Awake()
     {
+        directionalAimDirection = GetFlatDirection(transform.forward, Vector3.forward);
         EnsureVisualReferences();
         NormalizeContainers();
         CaptureBaseStats();
@@ -172,6 +203,62 @@ public class TowerBase : MonoBehaviour
             CaptureBaseStats();
             ApplyUpgrades();
         }
+
+        // A pre-placed tower in the scene uses the prefab's empty upgrade
+        // tables; pull the catalog definition so it can be inspected/upgraded.
+        if (!string.IsNullOrEmpty(towerName) && HasEmptyUpgradeConfiguration())
+        {
+            TowerDefinition definition = BTD8_TowerCatalog.Get(towerName);
+            if (definition != null)
+            {
+                ApplyDefinition(definition);
+            }
+        }
+    }
+
+    private bool HasEmptyUpgradeConfiguration()
+    {
+        bool anyConfigured = HasAnyNonZero(path1Costs)
+            || HasAnyNonZero(path1damages)
+            || HasAnyNonZero(path2Costs)
+            || HasAnyNonZero(path2ranges)
+            || HasAnyNonZero(path3Costs)
+            || HasAnyNonZero(path3firePeriods);
+        if (anyConfigured)
+        {
+            return false;
+        }
+        if (path4Upgrades != null)
+        {
+            for (int i = 0; i < path4Upgrades.Length; i++)
+            {
+                if (path4Upgrades[i] != null && path4Upgrades[i].cost > 0)
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static bool HasAnyNonZero(int[] values)
+    {
+        if (values == null) return false;
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (values[i] != 0) return true;
+        }
+        return false;
+    }
+
+    private static bool HasAnyNonZero(float[] values)
+    {
+        if (values == null) return false;
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (Mathf.Abs(values[i]) > 0.0001f) return true;
+        }
+        return false;
     }
 
     private void Update()
@@ -206,6 +293,12 @@ public class TowerBase : MonoBehaviour
         attackTimer -= dt;
         targetRefreshTimer -= dt;
 
+        if (burstShotsRemaining > 0)
+        {
+            UpdateBurst(dt);
+            return;
+        }
+
         if (CurrentTarget == null || !IsTargetValid(CurrentTarget) || targetRefreshTimer <= 0f)
         {
             CurrentTarget = SelectTarget();
@@ -217,13 +310,20 @@ public class TowerBase : MonoBehaviour
             RotateTowards(GetAimPoint(CurrentTarget), dt);
             if (attackTimer <= 0f)
             {
-                Fire(CurrentTarget);
-                attackTimer = Mathf.Max(0.02f, EffectiveFirePeriod);
+                StartAttack(CurrentTarget);
             }
         }
-        else if (attackTimer < 0f)
+        else
         {
-            attackTimer = 0f;
+            if (targeting == Targeting.Directional)
+            {
+                Vector3 aimPoint = GetMuzzlePosition() + directionalAimDirection * 10f;
+                RotateTowards(aimPoint, dt);
+            }
+            if (attackTimer < 0f)
+            {
+                attackTimer = 0f;
+            }
         }
     }
 
@@ -246,6 +346,9 @@ public class TowerBase : MonoBehaviour
         firePeriod = def.firePeriod;
         targeting = def.defaultTargeting;
         projectileType = def.projectileType;
+        firingPattern = def.firingPattern;
+        burstInterval = Mathf.Max(0f, def.burstInterval);
+        directionalAimConeAngle = Mathf.Clamp(def.directionalAimConeAngle, 1f, 180f);
 
         projectileCount = Mathf.Max(1, def.projectileCount);
         projectileSpreadAngle = Mathf.Max(0f, def.projectileSpreadAngle);
@@ -274,12 +377,82 @@ public class TowerBase : MonoBehaviour
         targetRefreshTimer = 0f;
         abilityBuffRemaining = 0f;
         AbilityCooldownRemaining = 0f;
+        burstShotsRemaining = 0;
+        burstTimer = 0f;
         CurrentTarget = null;
+        directionalAimDirection = GetFlatDirection(transform.forward, Vector3.forward);
+        cachedSplineSamples = null;
+        cachedSplineContainer = null;
 
         EnsureVisualReferences();
         NormalizeContainers();
         CaptureBaseStats();
         ApplyUpgrades();
+    }
+
+    // ------------------------------------------------------------------
+    // Targeting mode / directional aim
+    // ------------------------------------------------------------------
+    public void SetTargeting(Targeting mode)
+    {
+        targeting = mode;
+        targetRefreshTimer = 0f;
+        CurrentTarget = null;
+    }
+
+    public void CycleTargeting()
+    {
+        Targeting next;
+        switch (targeting)
+        {
+            case Targeting.First: next = Targeting.Last; break;
+            case Targeting.Last: next = Targeting.Strong; break;
+            case Targeting.Strong: next = Targeting.Directional; break;
+            case Targeting.Directional:
+            default: next = Targeting.First; break;
+        }
+        SetTargeting(next);
+    }
+
+    public void SetDirectionalAim(Vector3 worldDirection)
+    {
+        Vector3 flat = GetFlatDirection(worldDirection, Vector3.zero);
+        if (flat.sqrMagnitude < 0.0001f)
+        {
+            return;
+        }
+        directionalAimDirection = flat.normalized;
+        targetRefreshTimer = 0f;
+    }
+
+    private static Vector3 GetFlatDirection(Vector3 direction, Vector3 fallback)
+    {
+        Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
+        if (flat.sqrMagnitude < 0.0001f)
+        {
+            flat = Vector3.ProjectOnPlane(fallback, Vector3.up);
+        }
+        return flat;
+    }
+
+    /// <summary>True when a world point is inside this tower's effective range and line of sight.</summary>
+    public bool CanReachPoint(Vector3 worldPoint)
+    {
+        Vector3 origin = transform.position;
+        Vector3 delta = worldPoint - origin;
+        if (delta.sqrMagnitude > EffectiveRange * EffectiveRange)
+        {
+            return false;
+        }
+        if (targeting == Targeting.Directional && !IsInsideAimCone(worldPoint))
+        {
+            return false;
+        }
+        if (EffectiveIgnoresLineOfSight)
+        {
+            return true;
+        }
+        return !IsLineBlocked(GetMuzzlePosition(), worldPoint + Vector3.up * targetAimHeight);
     }
 
     private static int[] CopyInts(int[] source)
@@ -712,7 +885,31 @@ public class TowerBase : MonoBehaviour
             return false;
         }
         Vector3 delta = slime.transform.position - transform.position;
-        return delta.sqrMagnitude <= EffectiveRange * EffectiveRange;
+        if (delta.sqrMagnitude > EffectiveRange * EffectiveRange)
+        {
+            return false;
+        }
+        if (targeting == Targeting.Directional && !IsInsideAimCone(slime.transform.position))
+        {
+            return false;
+        }
+        return true;
+    }
+
+    private bool IsInsideAimCone(Vector3 worldPosition)
+    {
+        float cone = Mathf.Clamp(directionalAimConeAngle, 1f, 180f);
+        if (cone >= 179.9f)
+        {
+            return true;
+        }
+        Vector3 toTarget = Vector3.ProjectOnPlane(worldPosition - transform.position, Vector3.up);
+        if (toTarget.sqrMagnitude < 0.0001f)
+        {
+            return true;
+        }
+        float threshold = Mathf.Cos(cone * Mathf.Deg2Rad);
+        return Vector3.Dot(toTarget.normalized, directionalAimDirection) >= threshold;
     }
 
     private BTD8_Slime SelectTarget()
@@ -743,6 +940,10 @@ public class TowerBase : MonoBehaviour
             {
                 continue;
             }
+            if (targeting == Targeting.Directional && !IsInsideAimCone(slimePos))
+            {
+                continue;
+            }
             if (!EffectiveIgnoresLineOfSight && IsLineBlocked(losOrigin, GetAimPoint(slime)))
             {
                 continue;
@@ -761,10 +962,22 @@ public class TowerBase : MonoBehaviour
             return;
         }
 
-        Vector3 flatForward = Vector3.ProjectOnPlane(CurrentForward(), transform.up);
+        Vector3 flatForward;
+        if (targeting == Targeting.Directional)
+        {
+            flatForward = directionalAimDirection;
+        }
+        else
+        {
+            flatForward = Vector3.ProjectOnPlane(CurrentForward(), transform.up);
+            if (flatForward.sqrMagnitude < 0.0001f)
+            {
+                flatForward = Vector3.ProjectOnPlane(transform.forward, transform.up);
+            }
+        }
         if (flatForward.sqrMagnitude < 0.0001f)
         {
-            flatForward = Vector3.ProjectOnPlane(transform.forward, transform.up);
+            flatForward = Vector3.forward;
         }
         flatForward.Normalize();
 
@@ -790,7 +1003,7 @@ public class TowerBase : MonoBehaviour
             case Targeting.Strong:
                 return slime.CurrentHealth * 1000f + slime.SplineProgress;
             case Targeting.Directional:
-                Vector3 toSlime = Vector3.ProjectOnPlane(slime.transform.position - transform.position, transform.up);
+                Vector3 toSlime = Vector3.ProjectOnPlane(slime.transform.position - transform.position, Vector3.up);
                 if (toSlime.sqrMagnitude < 0.0001f)
                 {
                     return 1f;
@@ -921,69 +1134,122 @@ public class TowerBase : MonoBehaviour
     // ------------------------------------------------------------------
     // Firing (projectiles are treated as infinite speed / hitscan for now)
     // ------------------------------------------------------------------
-    private void Fire(BTD8_Slime primary)
+    private void StartAttack(BTD8_Slime primary)
     {
         if (primary == null)
         {
             return;
         }
 
-        Vector3 origin = GetMuzzlePosition();
-        Vector3 aimPoint = GetAimPoint(primary);
-        Vector3 aimDir = aimPoint - origin;
-        if (aimDir.sqrMagnitude < 0.0001f)
+        switch (firingPattern)
         {
-            aimDir = transform.forward;
-        }
-        aimDir.Normalize();
-
-        int count = Mathf.Max(1, EffectiveProjectileCount);
-        List<BTD8_Slime> volleyTargets = BuildVolleyTargets(primary, count, origin, aimDir);
-
-        for (int i = 0; i < volleyTargets.Count; i++)
-        {
-            BTD8_Slime target = volleyTargets[i];
-            if (target == null)
+            case FiringPattern.Pew:
             {
-                continue;
+                int count = Mathf.Max(1, EffectiveProjectileCount);
+                FirePewShot(primary);
+                burstShotsRemaining = count - 1;
+                burstTimer = Mathf.Max(0f, burstInterval);
+                attackTimer = Mathf.Max(
+                    0.02f,
+                    EffectiveFirePeriod + Mathf.Max(0f, burstInterval) * (count - 1));
+                OnFired?.Invoke(this, primary);
+                break;
             }
-
-            Vector3 direction = GetAimPoint(target) - origin;
-            if (direction.sqrMagnitude < 0.0001f)
-            {
-                direction = aimDir;
-            }
-            direction.Normalize();
-            FireProjectile(origin, direction, target);
+            case FiringPattern.Shotgun:
+                FireShotgun(primary);
+                attackTimer = Mathf.Max(0.02f, EffectiveFirePeriod);
+                OnFired?.Invoke(this, primary);
+                break;
+            case FiringPattern.Ring:
+                FireRing(primary);
+                attackTimer = Mathf.Max(0.02f, EffectiveFirePeriod);
+                OnFired?.Invoke(this, primary);
+                break;
+            case FiringPattern.Single:
+            default:
+                FireSingle(primary);
+                attackTimer = Mathf.Max(0.02f, EffectiveFirePeriod);
+                OnFired?.Invoke(this, primary);
+                break;
         }
-
-        OnFired?.Invoke(this, primary);
     }
 
-    private List<BTD8_Slime> BuildVolleyTargets(BTD8_Slime primary, int count, Vector3 origin, Vector3 aimDir)
+    private void UpdateBurst(float dt)
     {
-        List<BTD8_Slime> targets = new List<BTD8_Slime>(count);
+        if (CurrentTarget == null || !IsTargetValid(CurrentTarget))
+        {
+            CurrentTarget = SelectTarget();
+            targetRefreshTimer = Mathf.Max(0.02f, targetRefreshInterval);
+        }
+        if (CurrentTarget == null)
+        {
+            burstShotsRemaining = 0;
+            attackTimer = 0f;
+            return;
+        }
+
+        RotateTowards(GetAimPoint(CurrentTarget), dt);
+        burstTimer -= dt;
+
+        while (burstShotsRemaining > 0 && burstTimer <= 0f)
+        {
+            if (CurrentTarget == null || !IsTargetValid(CurrentTarget))
+            {
+                CurrentTarget = SelectTarget();
+            }
+            if (CurrentTarget == null)
+            {
+                burstShotsRemaining = 0;
+                break;
+            }
+
+            FirePewShot(CurrentTarget);
+            burstShotsRemaining--;
+            burstTimer += Mathf.Max(0f, burstInterval);
+        }
+    }
+
+    private void GetAimDirection(BTD8_Slime primary, out Vector3 origin, out Vector3 direction)
+    {
+        origin = GetMuzzlePosition();
+        direction = GetAimPoint(primary) - origin;
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            direction = transform.forward;
+        }
+        direction.Normalize();
+    }
+
+    private void FirePewShot(BTD8_Slime primary)
+    {
+        if (primary == null)
+        {
+            return;
+        }
+        GetAimDirection(primary, out Vector3 origin, out Vector3 direction);
+        FireProjectile(origin, direction, primary);
+    }
+
+    private void FireSingle(BTD8_Slime primary)
+    {
+        if (primary == null)
+        {
+            return;
+        }
+
+        GetAimDirection(primary, out Vector3 origin, out Vector3 aimDir);
+        int count = Mathf.Max(1, EffectiveProjectileCount);
+
         if (count <= 1)
         {
-            targets.Add(primary);
-            return targets;
+            FireProjectile(origin, aimDir, primary);
+            return;
         }
 
         List<BTD8_Slime> candidates = GatherCandidates();
-
-        if (radialSpread)
-        {
-            // Ring-style towers fire projectiles in every direction; each projectile
-            // gets its own in-range candidate (extra projectiles simply hit nothing).
-            for (int i = 0; i < count; i++)
-            {
-                targets.Add(i < candidates.Count ? candidates[i] : null);
-            }
-            return targets;
-        }
-
-        targets.Add(primary);
-        float halfAngle = Mathf.Max(EffectiveSpreadAngle * 0.5f, 4f);
+        float maxAngle = EffectiveSpreadAngle > 0f
+            ? Mathf.Max(EffectiveSpreadAngle * 0.5f, 4f)
+            : 15f;
         List<BTD8_Slime> extraTargets = new List<BTD8_Slime>();
         for (int i = 0; i < candidates.Count; i++)
         {
@@ -997,25 +1263,194 @@ public class TowerBase : MonoBehaviour
             {
                 continue;
             }
-            if (Vector3.Angle(aimDir, toCandidate.normalized) <= halfAngle)
+            if (Vector3.Angle(aimDir, toCandidate.normalized) <= maxAngle)
             {
                 extraTargets.Add(candidate);
             }
         }
 
         int extraIndex = 0;
-        for (int i = 1; i < count; i++)
+        for (int i = 0; i < count; i++)
         {
-            if (extraIndex < extraTargets.Count)
+            BTD8_Slime target = primary;
+            if (i > 0)
             {
-                targets.Add(extraTargets[extraIndex++]);
+                if (extraIndex < extraTargets.Count)
+                {
+                    target = extraTargets[extraIndex++];
+                }
+                else
+                {
+                    target = primary;
+                }
             }
-            else
+            if (target == null)
             {
-                targets.Add(primary);
+                continue;
+            }
+            Vector3 targetDir = GetAimPoint(target) - origin;
+            if (targetDir.sqrMagnitude < 0.0001f)
+            {
+                targetDir = aimDir;
+            }
+            targetDir.Normalize();
+            FireProjectile(origin, targetDir, target);
+        }
+    }
+
+    private void FireShotgun(BTD8_Slime primary)
+    {
+        if (primary == null)
+        {
+            return;
+        }
+
+        GetAimDirection(primary, out Vector3 origin, out Vector3 aimDir);
+
+        // Center projectile goes straight at the intended target.
+        FireProjectile(origin, aimDir, primary);
+
+        Vector3 flatAim = GetFlatDirection(aimDir, transform.forward).normalized;
+        float halfAngle = EffectiveSpreadAngle > 0f
+            ? Mathf.Max(1f, EffectiveSpreadAngle * 0.5f)
+            : 15f;
+        int count = Mathf.Max(1, EffectiveProjectileCount);
+        if (count <= 1)
+        {
+            return;
+        }
+
+        List<Vector3> samples = GetSplineSamples();
+        int remaining = count - 1;
+        int pairs = remaining / 2;
+        for (int pair = 1; pair <= pairs; pair++)
+        {
+            // Base Shotgun (3 pellets): 15 degrees left and 15 degrees right.
+            // Extra pellets continue outward in symmetric pairs when upgraded.
+            float angle = halfAngle * pair;
+            Vector3 rightDir = Quaternion.AngleAxis(angle, Vector3.up) * flatAim;
+            Vector3 leftDir = Quaternion.AngleAxis(-angle, Vector3.up) * flatAim;
+            FireSplineRay(origin, rightDir, samples);
+            FireSplineRay(origin, leftDir, samples);
+        }
+        if (remaining > 0 && remaining % 2 == 1)
+        {
+            // Odd extra pellet (e.g. 4 total) fires straight ahead along the aim.
+            FireSplineRay(origin, flatAim, samples);
+        }
+    }
+
+    private void FireRing(BTD8_Slime primary)
+    {
+        if (primary == null)
+        {
+            return;
+        }
+
+        GetAimDirection(primary, out Vector3 origin, out Vector3 aimDir);
+        Vector3 flatAim = GetFlatDirection(aimDir, transform.forward).normalized;
+        int count = Mathf.Max(1, EffectiveProjectileCount);
+        float step = 360f / count;
+        List<Vector3> samples = GetSplineSamples();
+
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 rayDir = Quaternion.AngleAxis(step * i, Vector3.up) * flatAim;
+            FireSplineRay(origin, rayDir, samples);
+        }
+    }
+
+    private void FireSplineRay(Vector3 origin, Vector3 direction, List<Vector3> splineSamples)
+    {
+        Vector3 flatDir = GetFlatDirection(direction, transform.forward);
+        if (flatDir.sqrMagnitude < 0.0001f)
+        {
+            return;
+        }
+        flatDir.Normalize();
+
+        Vector3 endPoint = origin + direction.normalized * Mathf.Min(EffectiveRange, 100f);
+        if (splineSamples != null
+            && splineSamples.Count >= 2
+            && BTD8SplineUtility.RaycastSplineXZ(
+                new Ray(origin, flatDir),
+                splineSamples,
+                EffectiveRange,
+                out Vector3 hitPoint,
+                out _))
+        {
+            endPoint = hitPoint + Vector3.up * targetAimHeight;
+
+            List<BTD8_Slime> hitSlimes = GetSlimesNearPoint(hitPoint, splineHitRadius);
+            HashSet<BTD8_Slime> hitThisProjectile = new HashSet<BTD8_Slime>();
+            BTD8_Slime firstHit = null;
+            for (int i = 0; i < hitSlimes.Count; i++)
+            {
+                BTD8_Slime slime = hitSlimes[i];
+                if (HitSlime(slime, EffectiveDamage, hitThisProjectile) && firstHit == null)
+                {
+                    firstHit = slime;
+                }
+            }
+            if (firstHit != null)
+            {
+                TryChain(firstHit, EffectiveDamage, hitThisProjectile);
             }
         }
-        return targets;
+
+        SpawnTracer(origin, endPoint);
+    }
+
+    private List<Vector3> GetSplineSamples()
+    {
+        SplineContainer spline = BTD8SplineUtility.FindUsableSpline();
+        if (spline == null)
+        {
+            cachedSplineContainer = null;
+            cachedSplineSamples = null;
+            return null;
+        }
+
+        if (cachedSplineSamples == null || cachedSplineContainer == null || cachedSplineContainer != spline)
+        {
+            cachedSplineContainer = spline;
+            cachedSplineSamples = new List<Vector3>(401);
+            BTD8SplineUtility.SampleSpline(spline, 401, cachedSplineSamples);
+        }
+        return cachedSplineSamples;
+    }
+
+    private List<BTD8_Slime> GetSlimesNearPoint(Vector3 point, float radius)
+    {
+        List<BTD8_Slime> result = new List<BTD8_Slime>();
+        float radiusSqr = radius * radius;
+        foreach (BTD8_Slime slime in GetAllSlimes())
+        {
+            if (slime == null || !slime.IsAlive || !slime.gameObject.activeInHierarchy)
+            {
+                continue;
+            }
+            if (!CanDamageType(slime.Type, EffectiveProjectileType))
+            {
+                continue;
+            }
+            Vector3 slimePos = slime.transform.position;
+            float dx = slimePos.x - point.x;
+            float dz = slimePos.z - point.z;
+            if (dx * dx + dz * dz <= radiusSqr)
+            {
+                result.Add(slime);
+            }
+        }
+        result.Sort((a, b) =>
+        {
+            Vector3 pa = a.transform.position;
+            Vector3 pb = b.transform.position;
+            float da = (pa.x - point.x) * (pa.x - point.x) + (pa.z - point.z) * (pa.z - point.z);
+            float db = (pb.x - point.x) * (pb.x - point.x) + (pb.z - point.z) * (pb.z - point.z);
+            return da.CompareTo(db);
+        });
+        return result;
     }
 
     private void FireProjectile(Vector3 origin, Vector3 direction, BTD8_Slime primary)

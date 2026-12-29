@@ -34,6 +34,16 @@ public class EndlessSpawner : MonoBehaviour
         new Dictionary<int, int>{{0, 5},{1, 3}},
         new Dictionary<int, int>{{1, 10}},
         new Dictionary<int, int>{{0, 10}, {1, 5}},
+        new Dictionary<int, int>{{1, 5},{2, 1}},
+        new Dictionary<int, int>{{0, 5},{2, 5}},
+        new Dictionary<int, int>{{0, 3},{1, 3},{2, 3}},
+        new Dictionary<int, int>{{1, 30}},
+        new Dictionary<int, int>{{0, 20},{1, 10},{2, 5}},
+        new Dictionary<int, int>{{0, 10},{1, 10},{2, 10}},
+        new Dictionary<int, int>{{3, 3}},
+        new Dictionary<int, int>{{2, 10},{3, 2}},
+        new Dictionary<int, int>{{2, 20}},
+        new Dictionary<int, int>{{0, 16},{1, 8},{2, 4},{3, 2}},
         // new Dictionary<int, int>{{0, 2}}
     };
 
@@ -49,6 +59,12 @@ public class EndlessSpawner : MonoBehaviour
         Instance = this;
         enemies = new List<GameObject>();
         trackedEnemies.Clear();
+        if (gm == null)
+        {
+            gm = BTD8_Game_Manager.Instance != null
+                ? BTD8_Game_Manager.Instance
+                : FindFirstObjectByType<BTD8_Game_Manager>();
+        }
     }
 
     private void OnDestroy()
@@ -119,8 +135,30 @@ public class EndlessSpawner : MonoBehaviour
 
         enemies.Add(enemy);
 
-        slime.OnDeath += _ => {RemoveEnemy(enemy); gm.IncreaseMoney(1);};
-        slime.OnReachedEnd += _ => RemoveEnemy(enemy);
+        if (gm == null)
+        {
+            gm = BTD8_Game_Manager.Instance != null
+                ? BTD8_Game_Manager.Instance
+                : FindFirstObjectByType<BTD8_Game_Manager>();
+        }
+
+        slime.OnDeath += _ =>
+        {
+            RemoveEnemy(enemy);
+            if (gm != null)
+            {
+                gm.IncreaseMoney(1);
+            }
+        };
+        slime.OnReachedEnd += leakedSlime =>
+        {
+            int livesLost = leakedSlime != null ? leakedSlime.LivesCost : 1;
+            RemoveEnemy(enemy);
+            if (gm != null)
+            {
+                gm.SubtractHealth(livesLost);
+            }
+        };
     }
 
     private void RemoveEnemy(GameObject enemy)
@@ -172,16 +210,23 @@ public class EndlessSpawner : MonoBehaviour
         }
 
         waveNumber = 0;
-        while (waveNumber < waves.Count)
+        while (waveNumber < waves.Count && (gm == null || !gm.IsGameOver))
         {
             Dictionary<int, int> wave = waves[waveNumber];
             yield return SpawnWave(wave);
 
-            // Wait until every tracked enemy is dead (or has left the map).
-            yield return new WaitUntil(() => enemies.Count == 0);
+            // Wait until every tracked enemy is dead (or has left the map), or the game is over.
+            yield return new WaitUntil(() => enemies.Count == 0 || (gm != null && gm.IsGameOver));
+            if (gm != null && gm.IsGameOver)
+            {
+                yield break;
+            }
 
-            gm.IncreaseRound();
-            gm.IncreaseMoney(25 + waveNumber);
+            if (gm != null)
+            {
+                gm.IncreaseRound();
+                gm.IncreaseMoney(25 + waveNumber);
+            }
 
             waveNumber++;
             waves.Add(BuildWave(waveNumber));
@@ -257,21 +302,20 @@ public class EndlessSpawner : MonoBehaviour
 
     private void Start()
     {
-        // Temporary RBE table for testing waves.
+        // RBE / lives table for Red..Rainbow slime levels.
         enemyHealths = new Dictionary<int, int>()
         {
-            {0, 100},
-            {1, 1},
-            {2, 2},
-            {3, 3},
-            {4, 4},
-            {5, 5},
+            {0, 1},
+            {1, 2},
+            {2, 3},
+            {3, 4},
+            {4, 5},
+            {5, 11},
             {6, 11},
             {7, 11},
-            {8, 11},
+            {8, 23},
             {9, 23},
-            {10, 23},
-            {11, 47},
+            {10, 47},
         };
         StartCoroutine(HandleWaves());
     }

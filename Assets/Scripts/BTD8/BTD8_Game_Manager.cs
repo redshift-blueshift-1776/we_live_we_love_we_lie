@@ -38,6 +38,8 @@ public class BTD8_Game_Manager : MonoBehaviour
 
     public GameObject PlayerObject => player;
     public EndlessSpawner EndlessSpawner => endlessSpawner;
+    public bool IsGameOver { get; private set; }
+    public int Money => money;
 
     private void Awake()
     {
@@ -55,7 +57,11 @@ public class BTD8_Game_Manager : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        loseCanvas.SetActive(false);
+        IsGameOver = false;
+        if (loseCanvas != null)
+        {
+            loseCanvas.SetActive(false);
+        }
         if (difficulty == 0)
         {
             maxHealth = 200;
@@ -76,23 +82,45 @@ public class BTD8_Game_Manager : MonoBehaviour
             health = maxHealth;
             money = 1000000;
         }
+        UpdateUI();
     }
 
     public void Die()
     {
+        if (IsGameOver)
+        {
+            return;
+        }
+        IsGameOver = true;
         if (loseCanvas != null)
         {
             loseCanvas.SetActive(true);
+        }
+        if (endlessSpawner != null)
+        {
+            endlessSpawner.StopAllCoroutines();
         }
     }
 
     public void SubtractHealth(int damage)
     {
-        health -= damage;
-        if (health < 0)
+        if (IsGameOver || damage <= 0)
+        {
+            return;
+        }
+        health = Mathf.Max(0, health - damage);
+        UpdateUI();
+        if (health <= 0)
         {
             Die();
         }
+    }
+
+    /// <summary>Sets the player's money to an exact value (used by the F2 set-money UI/GM tools).</summary>
+    public void SetMoney(int amount)
+    {
+        money = Mathf.Max(0, amount);
+        UpdateUI();
     }
 
     public void IncreaseRound()
@@ -102,7 +130,7 @@ public class BTD8_Game_Manager : MonoBehaviour
 
     public void IncreaseMoney(int gain)
     {
-        money += gain;
+        money = Mathf.Max(0, money + gain);
     }
 
     public bool CanAfford(int cost)

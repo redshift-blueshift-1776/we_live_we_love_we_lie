@@ -51,8 +51,10 @@ public class MobileSuperCheat : MonoBehaviour
 
     void Start()
     {
+        mobileSuperCheat = PlayerPrefs.GetInt("mobileSuperCheat") == 1;
         mobileScenes = new List<int>{3, 7, 22, 24, 27, 28, 32, 36, 39, 42, 45, };
-        mobileScenes.AddRange(new List<int>{2, 21, 14, 51, 52});
+        // 67 = BTD8_Map1 (appended at the end of EditorBuildSettings).
+        mobileScenes.AddRange(new List<int>{2, 21, 14, 51, 52, 67});
         skipScenes = new Dictionary<int, int>()
         {
             { 1, 10 },
@@ -74,12 +76,21 @@ public class MobileSuperCheat : MonoBehaviour
         if (universalManagerObject != null)
         {
             Universal_Manager um = universalManagerObject.GetComponent<Universal_Manager>();
-            um.justBeatLevel8 = true;
+            if (um != null)
+            {
+                um.justBeatLevel8 = true;
+            }
         }
         canvas = GetComponentInChildren<Canvas>();
 
-        skipText.text = "Mobile Super Cheat activated.\n\nDue to budget cuts, this level has been replaced by a highly realistic simulation of success.\n\nLevel complete.";
-        skipTextBackground.gameObject.SetActive(false);
+        if (skipText != null)
+        {
+            skipText.text = "Mobile Super Cheat activated.\n\nDue to budget cuts, this level has been replaced by a highly realistic simulation of success.\n\nLevel complete.";
+        }
+        if (skipTextBackground != null)
+        {
+            skipTextBackground.gameObject.SetActive(false);
+        }
 
         SceneManager.sceneLoaded += OnSceneLoaded;
 
@@ -88,7 +99,16 @@ public class MobileSuperCheat : MonoBehaviour
 
     void Update()
     {
-        mobileSuperCheat = PlayerPrefs.GetInt("mobileSuperCheat") == 1;
+        bool enabledNow = PlayerPrefs.GetInt("mobileSuperCheat") == 1;
+        if (enabledNow == mobileSuperCheat)
+        {
+            return;
+        }
+        mobileSuperCheat = enabledNow;
+        if (skipScenes == null || !skipScenes.ContainsKey(SceneManager.GetActiveScene().buildIndex))
+        {
+            UpdateCanvasVisibility();
+        }
     }
 
     IEnumerator AutoSkipScene(int currentScene)
@@ -111,6 +131,7 @@ public class MobileSuperCheat : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        mobileSuperCheat = PlayerPrefs.GetInt("mobileSuperCheat") == 1;
         UpdateCanvasVisibility();
 
         if (!mobileSuperCheat)
@@ -132,8 +153,13 @@ public class MobileSuperCheat : MonoBehaviour
 
     void UpdateCanvasVisibility()
     {
+        if (canvas == null)
+        {
+            return;
+        }
         bool shouldShow =
             mobileSuperCheat &&
+            mobileScenes != null &&
             mobileScenes.Contains(SceneManager.GetActiveScene().buildIndex);
 
         canvas.gameObject.SetActive(shouldShow);
