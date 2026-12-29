@@ -4,6 +4,12 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Splines;
 
+/// <summary>
+/// Shared tower machinery: targeting, upgrades, abilities, status effects and
+/// hitscan projectile helpers. Each concrete tower lives in its own file/class
+/// (BasicTower, SniperTower, PewTower, ...) and supplies its base stats, its
+/// own four upgrade paths, and any tower-specific attack behavior.
+/// </summary>
 public class TowerBase : MonoBehaviour
 {
     public enum Targeting
@@ -17,9 +23,9 @@ public class TowerBase : MonoBehaviour
     public enum ProjectileType
     {
         Bullet,
-        Ice, // Can't damage white
+        Ice, // Can't damage white or zebra
         Fire,
-        Bomb, // Can't damage black
+        Bomb, // Can't damage black or zebra
         Magic, // Can't damage purple
         Omni // Omni can damage anything
     }
@@ -32,6 +38,7 @@ public class TowerBase : MonoBehaviour
         Ring     // Aimed ring of projectiles (45 degrees apart for 8), rays intersected with the spline.
     }
 
+    // Path slot indices. The actual meaning/name of each path is tower-specific.
     public const int DamagePath = 0;
     public const int RangePath = 1;
     public const int FireRatePath = 2;
@@ -46,7 +53,7 @@ public class TowerBase : MonoBehaviour
     public int pierce = 0;
     public float firePeriod = 3f;
     public string towerName = "Basic";
-    public int[] upgrades = new int[4]; // Only two can be nonzero, only one can be 3 or 4. Max 4 for each entry.
+    public int[] upgrades = new int[4]; // Tiers 0-4 for each of the four paths.
     public Targeting targeting;
     public ProjectileType projectileType;
 
@@ -73,9 +80,9 @@ public class TowerBase : MonoBehaviour
     public bool ignoresLineOfSight = false;
 
     [Header("Visual / Combat")]
-    [SerializeField] private GameObject container; // Container of the visual
-    [SerializeField] private Transform turretPivot;
-    [SerializeField] private Transform muzzle;
+    [SerializeField] protected GameObject container; // Container of the visual
+    [SerializeField] protected Transform turretPivot;
+    [SerializeField] protected Transform muzzle;
     [SerializeField] private float turnSpeed = 360f;
     [SerializeField] private float targetAimHeight = 1.5f;
     [SerializeField] private float targetRefreshInterval = 0.1f;
@@ -85,22 +92,16 @@ public class TowerBase : MonoBehaviour
     [Tooltip("Horizontal distance from a spline/ray intersection at which a slime is considered hit.")]
     [SerializeField, Min(0.1f)] private float splineHitRadius = 4f;
 
-    [Header("Abilities (Path 4 Tier 4)")]
+    [Header("Abilities (Tier 4)")]
     [SerializeField] private float abilityDuration = 8f;
     [SerializeField] private float abilityCooldown = 25f;
     [SerializeField] private float abilityDamageMultiplier = 2f;
     [SerializeField] private float abilityFirePeriodMultiplier = 0.5f;
     [SerializeField] private float abilityRangeMultiplier = 1.25f;
 
-    [Header("Upgrades")]
-    public int[] path1damages = new int[4]; // Path 1 is always damage. Values are totals at tier 1-4.
-    public int[] path1Costs = new int[4];
-    public float[] path2ranges = new float[4]; // Path 2 is always range. Values are totals at tier 1-4.
-    public int[] path2Costs = new int[4];
-    public float[] path3firePeriods = new float[4]; // Path 3 is always fire speed. Values are totals at tier 1-4.
-    public int[] path3Costs = new int[4];
-    // Path 4 is special and includes the tower's active ability at tier 4.
-    public SpecialUpgradeTier[] path4Upgrades = new SpecialUpgradeTier[4];
+    [Header("Upgrade Paths")]
+    [Tooltip("Four tower-specific upgrade paths, each with four tiers. Filled from the tower's definition when placed.")]
+    public UpgradePath[] upgradePaths = new UpgradePath[4];
 
     // ------------------------------------------------------------------
     // Effective stats (base + upgrades + temporary ability buffs)
@@ -122,25 +123,44 @@ public class TowerBase : MonoBehaviour
     public bool EffectiveIgnoresLineOfSight { get; private set; }
     public ProjectileType EffectiveProjectileType { get; private set; }
 
-    public BTD8_Slime CurrentTarget { get; private set; }
+    public BTD8_Slime CurrentTarget { get; protected set; }
     public Vector3 DirectionalAimDirection => directionalAimDirection;
     public FiringPattern Pattern => firingPattern;
     public float PlacementRadius => Mathf.Max(1f, physicalRadius);
     public float AimHeight => targetAimHeight;
     public float DirectionalAimConeAngle => directionalAimConeAngle;
     public Vector3 LineOfSightOrigin => GetMuzzlePosition();
-    public bool IsBursting => burstShotsRemaining > 0;
+    public virtual bool IsBursting => false;
     public float AbilityCooldownRemaining { get; private set; }
     public float AbilityTimeRemaining => abilityBuffRemaining;
-    public bool HasAbility => GetUpgradeTier(SpecialPath) >= MaxTier;
+    public bool HasAbility => FindUnlockedAbility(out _, out _);
     public bool AbilityReady => HasAbility && AbilityCooldownRemaining <= 0f && abilityBuffRemaining <= 0f;
     public bool AbilityActive => abilityBuffRemaining > 0f;
     public string AbilityName
     {
         get
         {
-            SpecialUpgradeTier special = GetSpecialUpgrade(MaxTier - 1);
-            return special != null && !string.IsNullOrEmpty(special.abilityName) ? special.abilityName : "Overclock";
+            if (FindUnlockedAbility(out _, out UpgradeTier tier)
+                && tier != null
+                && !string.IsNullOrEmpty(tier.abilityName))
+            {
+                return tier.abilityName;
+            }
+            return "Overclock";
+        }
+    }
+
+    public string AbilityDescription
+    {
+        get
+        {
+            if (FindUnlockedAbility(out _, out UpgradeTier tier)
+                && tier != null
+                && !string.IsNullOrEmpty(tier.abilityDescription))
+            {
+                return tier.abilityDescription;
+            }
+            return "";
         }
     }
 
@@ -169,14 +189,11 @@ public class TowerBase : MonoBehaviour
     private bool baseIgnoresLineOfSight;
     private ProjectileType baseProjectileType;
 
-    private float attackTimer;
+    protected float attackTimer;
     private float targetRefreshTimer;
     private float abilityBuffRemaining;
-    private bool updateScheduled;
 
     private Vector3 directionalAimDirection = Vector3.forward;
-    private int burstShotsRemaining;
-    private float burstTimer;
     private List<Vector3> cachedSplineSamples;
     private SplineContainer cachedSplineContainer;
 
@@ -205,10 +222,18 @@ public class TowerBase : MonoBehaviour
         }
 
         // A pre-placed tower in the scene uses the prefab's empty upgrade
-        // tables; pull the catalog definition so it can be inspected/upgraded.
-        if (!string.IsNullOrEmpty(towerName) && HasEmptyUpgradeConfiguration())
+        // tables; pull the matching catalog definition so it can be
+        // inspected/upgraded.
+        if (HasEmptyUpgradeConfiguration())
         {
-            TowerDefinition definition = BTD8_TowerCatalog.Get(towerName);
+            // Prefer the component class (e.g. MagicianTower -> Magician) so a
+            // pre-placed tower is configured from its own class even if the
+            // prefab still carries a generic placeholder towerName.
+            TowerDefinition definition = BTD8_TowerCatalog.GetForComponent(GetType());
+            if (definition == null)
+            {
+                definition = BTD8_TowerCatalog.Get(towerName);
+            }
             if (definition != null)
             {
                 ApplyDefinition(definition);
@@ -218,47 +243,26 @@ public class TowerBase : MonoBehaviour
 
     private bool HasEmptyUpgradeConfiguration()
     {
-        bool anyConfigured = HasAnyNonZero(path1Costs)
-            || HasAnyNonZero(path1damages)
-            || HasAnyNonZero(path2Costs)
-            || HasAnyNonZero(path2ranges)
-            || HasAnyNonZero(path3Costs)
-            || HasAnyNonZero(path3firePeriods);
-        if (anyConfigured)
+        if (upgradePaths == null || upgradePaths.Length == 0)
         {
-            return false;
+            return true;
         }
-        if (path4Upgrades != null)
+        for (int p = 0; p < upgradePaths.Length; p++)
         {
-            for (int i = 0; i < path4Upgrades.Length; i++)
+            UpgradePath path = upgradePaths[p];
+            if (path == null || path.tiers == null)
             {
-                if (path4Upgrades[i] != null && path4Upgrades[i].cost > 0)
+                continue;
+            }
+            for (int t = 0; t < path.tiers.Length; t++)
+            {
+                if (path.tiers[t] != null && path.tiers[t].cost > 0)
                 {
                     return false;
                 }
             }
         }
         return true;
-    }
-
-    private static bool HasAnyNonZero(int[] values)
-    {
-        if (values == null) return false;
-        for (int i = 0; i < values.Length; i++)
-        {
-            if (values[i] != 0) return true;
-        }
-        return false;
-    }
-
-    private static bool HasAnyNonZero(float[] values)
-    {
-        if (values == null) return false;
-        for (int i = 0; i < values.Length; i++)
-        {
-            if (Mathf.Abs(values[i]) > 0.0001f) return true;
-        }
-        return false;
     }
 
     private void Update()
@@ -293,9 +297,8 @@ public class TowerBase : MonoBehaviour
         attackTimer -= dt;
         targetRefreshTimer -= dt;
 
-        if (burstShotsRemaining > 0)
+        if (TickAttackOverride(dt))
         {
-            UpdateBurst(dt);
             return;
         }
 
@@ -325,6 +328,37 @@ public class TowerBase : MonoBehaviour
                 attackTimer = 0f;
             }
         }
+    }
+
+    /// <summary>
+    /// Towers with multi-frame attacks (currently PewTower) can take over the
+    /// attack loop while active. Return true to skip the normal single attack.
+    /// </summary>
+    protected virtual bool TickAttackOverride(float dt)
+    {
+        return false;
+    }
+
+    /// <summary>Default attack: one aimed shot (subclasses override for bursts/rings/etc.).</summary>
+    protected virtual void StartAttack(BTD8_Slime primary)
+    {
+        if (primary == null)
+        {
+            return;
+        }
+        FireSingle(primary);
+        ResetAttackTimer(EffectiveFirePeriod);
+        RaiseFired(primary);
+    }
+
+    protected void ResetAttackTimer(float seconds)
+    {
+        attackTimer = Mathf.Max(0.02f, seconds);
+    }
+
+    protected void RaiseFired(BTD8_Slime primary)
+    {
+        OnFired?.Invoke(this, primary);
     }
 
     // ------------------------------------------------------------------
@@ -364,21 +398,12 @@ public class TowerBase : MonoBehaviour
         chainDamageMultiplier = Mathf.Max(0f, def.chainDamageMultiplier);
         ignoresLineOfSight = def.ignoresLineOfSight;
 
-        path1damages = CopyInts(def.path1Damages);
-        path1Costs = CopyInts(def.path1Costs);
-        path2ranges = CopyFloats(def.path2Ranges);
-        path2Costs = CopyInts(def.path2Costs);
-        path3firePeriods = CopyFloats(def.path3FirePeriods);
-        path3Costs = CopyInts(def.path3Costs);
-        path4Upgrades = CloneSpecials(def.path4Upgrades);
-
-        upgrades = new int[4];
+        upgradePaths = ClonePaths(def.upgradePaths);
+        upgrades = new int[MaxTier];
         attackTimer = 0f;
         targetRefreshTimer = 0f;
         abilityBuffRemaining = 0f;
         AbilityCooldownRemaining = 0f;
-        burstShotsRemaining = 0;
-        burstTimer = 0f;
         CurrentTarget = null;
         directionalAimDirection = GetFlatDirection(transform.forward, Vector3.forward);
         cachedSplineSamples = null;
@@ -388,6 +413,68 @@ public class TowerBase : MonoBehaviour
         NormalizeContainers();
         CaptureBaseStats();
         ApplyUpgrades();
+    }
+
+    private static UpgradePath[] ClonePaths(UpgradePath[] source)
+    {
+        UpgradePath[] result = new UpgradePath[MaxTier];
+        if (source == null)
+        {
+            return result;
+        }
+        for (int i = 0; i < MaxTier; i++)
+        {
+            UpgradePath path = i < source.Length && source[i] != null
+                ? source[i].Clone()
+                : NewEmptyPath(i);
+            result[i] = NormalizePath(path, i);
+        }
+        return result;
+    }
+
+    private static UpgradePath NewEmptyPath(int index)
+    {
+        UpgradePath path = TowerUpgradeFactory.NewPath("Path " + (index + 1));
+        foreach (UpgradeTier tier in path.tiers)
+        {
+            tier.cost = 0;
+        }
+        return path;
+    }
+
+    private static UpgradePath NormalizePath(UpgradePath path, int index)
+    {
+        if (path == null)
+        {
+            return NewEmptyPath(index);
+        }
+        if (string.IsNullOrEmpty(path.pathName))
+        {
+            path.pathName = "Path " + (index + 1);
+        }
+        if (path.tiers == null)
+        {
+            path.tiers = new UpgradeTier[MaxTier];
+        }
+        if (path.tiers.Length != MaxTier)
+        {
+            UpgradeTier[] resized = new UpgradeTier[MaxTier];
+            for (int i = 0; i < MaxTier; i++)
+            {
+                resized[i] = i < path.tiers.Length && path.tiers[i] != null
+                    ? path.tiers[i]
+                    : new UpgradeTier { cost = 0 };
+            }
+            path.tiers = resized;
+        }
+        for (int i = 0; i < MaxTier; i++)
+        {
+            if (path.tiers[i] == null)
+            {
+                path.tiers[i] = new UpgradeTier { cost = 0 };
+            }
+        }
+        return path;
     }
 
     // ------------------------------------------------------------------
@@ -425,7 +512,7 @@ public class TowerBase : MonoBehaviour
         targetRefreshTimer = 0f;
     }
 
-    private static Vector3 GetFlatDirection(Vector3 direction, Vector3 fallback)
+    protected static Vector3 GetFlatDirection(Vector3 direction, Vector3 fallback)
     {
         Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
         if (flat.sqrMagnitude < 0.0001f)
@@ -453,46 +540,6 @@ public class TowerBase : MonoBehaviour
             return true;
         }
         return !IsLineBlocked(GetMuzzlePosition(), worldPoint + Vector3.up * targetAimHeight);
-    }
-
-    private static int[] CopyInts(int[] source)
-    {
-        int[] result = new int[MaxTier];
-        if (source != null)
-        {
-            for (int i = 0; i < MaxTier && i < source.Length; i++)
-            {
-                result[i] = source[i];
-            }
-        }
-        return result;
-    }
-
-    private static float[] CopyFloats(float[] source)
-    {
-        float[] result = new float[MaxTier];
-        if (source != null)
-        {
-            for (int i = 0; i < MaxTier && i < source.Length; i++)
-            {
-                result[i] = source[i];
-            }
-        }
-        return result;
-    }
-
-    private static SpecialUpgradeTier[] CloneSpecials(SpecialUpgradeTier[] source)
-    {
-        SpecialUpgradeTier[] result = new SpecialUpgradeTier[MaxTier];
-        if (source == null)
-        {
-            return result;
-        }
-        for (int i = 0; i < MaxTier && i < source.Length; i++)
-        {
-            result[i] = source[i] != null ? source[i].Clone() : null;
-        }
-        return result;
     }
 
     private void EnsureVisualReferences()
@@ -542,15 +589,17 @@ public class TowerBase : MonoBehaviour
     {
         if (upgrades == null || upgrades.Length != MaxTier)
         {
-            upgrades = CopyInts(upgrades);
+            int[] resized = new int[MaxTier];
+            if (upgrades != null)
+            {
+                for (int i = 0; i < MaxTier && i < upgrades.Length; i++)
+                {
+                    resized[i] = upgrades[i];
+                }
+            }
+            upgrades = resized;
         }
-        if (path1damages == null || path1damages.Length != MaxTier) path1damages = CopyInts(path1damages);
-        if (path1Costs == null || path1Costs.Length != MaxTier) path1Costs = CopyInts(path1Costs);
-        if (path2ranges == null || path2ranges.Length != MaxTier) path2ranges = CopyFloats(path2ranges);
-        if (path2Costs == null || path2Costs.Length != MaxTier) path2Costs = CopyInts(path2Costs);
-        if (path3firePeriods == null || path3firePeriods.Length != MaxTier) path3firePeriods = CopyFloats(path3firePeriods);
-        if (path3Costs == null || path3Costs.Length != MaxTier) path3Costs = CopyInts(path3Costs);
-        if (path4Upgrades == null || path4Upgrades.Length != MaxTier) path4Upgrades = CloneSpecials(path4Upgrades);
+        upgradePaths = ClonePaths(upgradePaths);
     }
 
     private void CaptureBaseStats()
@@ -588,38 +637,44 @@ public class TowerBase : MonoBehaviour
         return Mathf.Clamp(upgrades[pathIndex], 0, MaxTier);
     }
 
-    public SpecialUpgradeTier GetSpecialUpgrade(int tierIndex)
+    public UpgradePath GetUpgradePath(int pathIndex)
     {
-        if (path4Upgrades == null || tierIndex < 0 || tierIndex >= path4Upgrades.Length)
+        if (upgradePaths == null || pathIndex < 0 || pathIndex >= upgradePaths.Length)
         {
             return null;
         }
-        return path4Upgrades[tierIndex];
+        return upgradePaths[pathIndex];
     }
 
-    /// <summary>Cost for the next tier of a path, or 0 if maxed/invalid.</summary>
+    public UpgradeTier GetUpgradeTierInfo(int pathIndex, int tierIndex)
+    {
+        UpgradePath path = GetUpgradePath(pathIndex);
+        return path != null ? path.GetTier(tierIndex) : null;
+    }
+
+    public string GetUpgradePathName(int pathIndex)
+    {
+        UpgradePath path = GetUpgradePath(pathIndex);
+        return path != null && !string.IsNullOrEmpty(path.pathName) ? path.pathName : "Upgrade";
+    }
+
+    public string GetUpgradePathDescription(int pathIndex)
+    {
+        UpgradePath path = GetUpgradePath(pathIndex);
+        return path != null ? path.description : "";
+    }
+
+    /// <summary>Cost for the next tier of a path, or 0 if maxed/unconfigured.</summary>
     public int GetNextUpgradeCost(int pathIndex)
     {
-        int nextTier = GetUpgradeTier(pathIndex) + 1;
+        int current = GetUpgradeTier(pathIndex);
+        int nextTier = current + 1;
         if (nextTier > MaxTier)
         {
             return 0;
         }
-        int idx = nextTier - 1;
-        switch (pathIndex)
-        {
-            case DamagePath:
-                return path1Costs != null && idx < path1Costs.Length ? Mathf.Max(0, path1Costs[idx]) : 0;
-            case RangePath:
-                return path2Costs != null && idx < path2Costs.Length ? Mathf.Max(0, path2Costs[idx]) : 0;
-            case FireRatePath:
-                return path3Costs != null && idx < path3Costs.Length ? Mathf.Max(0, path3Costs[idx]) : 0;
-            case SpecialPath:
-                SpecialUpgradeTier special = GetSpecialUpgrade(idx);
-                return special != null ? Mathf.Max(0, special.cost) : 0;
-            default:
-                return 0;
-        }
+        UpgradeTier tier = GetUpgradeTierInfo(pathIndex, nextTier - 1);
+        return tier != null ? Mathf.Max(0, tier.cost) : 0;
     }
 
     /// <summary>
@@ -719,6 +774,27 @@ public class TowerBase : MonoBehaviour
         return true;
     }
 
+    private bool FindUnlockedAbility(out int pathIndex, out UpgradeTier tier)
+    {
+        for (int p = 0; p < MaxTier; p++)
+        {
+            int unlocked = GetUpgradeTier(p);
+            for (int t = 0; t < unlocked; t++)
+            {
+                UpgradeTier candidate = GetUpgradeTierInfo(p, t);
+                if (candidate != null && candidate.grantsAbility)
+                {
+                    pathIndex = p;
+                    tier = candidate;
+                    return true;
+                }
+            }
+        }
+        pathIndex = -1;
+        tier = null;
+        return false;
+    }
+
     /// <summary>Recalculates effective stats from base stats, upgrades and active ability buffs.</summary>
     public void ApplyUpgrades()
     {
@@ -728,26 +804,8 @@ public class TowerBase : MonoBehaviour
         }
 
         int effDamage = baseDamage;
-        int tier1 = GetUpgradeTier(DamagePath);
-        if (tier1 > 0 && path1damages != null && tier1 <= path1damages.Length)
-        {
-            effDamage = path1damages[tier1 - 1];
-        }
-
         float effRange = baseRange;
-        int tier2 = GetUpgradeTier(RangePath);
-        if (tier2 > 0 && path2ranges != null && tier2 <= path2ranges.Length)
-        {
-            effRange = path2ranges[tier2 - 1];
-        }
-
         float effFirePeriod = baseFirePeriod;
-        int tier3 = GetUpgradeTier(FireRatePath);
-        if (tier3 > 0 && path3firePeriods != null && tier3 <= path3firePeriods.Length)
-        {
-            effFirePeriod = path3firePeriods[tier3 - 1];
-        }
-
         int effPierce = basePierce;
         int effProjectileCount = baseProjectileCount;
         float effSpread = baseSpreadAngle;
@@ -761,35 +819,38 @@ public class TowerBase : MonoBehaviour
         bool effIgnoresLos = baseIgnoresLineOfSight;
         ProjectileType effProjectileType = baseProjectileType;
 
-        int tier4 = GetUpgradeTier(SpecialPath);
-        for (int i = 0; i < tier4 && i < MaxTier; i++)
+        for (int p = 0; p < MaxTier; p++)
         {
-            SpecialUpgradeTier special = GetSpecialUpgrade(i);
-            if (special == null)
+            int tierCount = GetUpgradeTier(p);
+            for (int t = 0; t < tierCount; t++)
             {
-                continue;
-            }
-            effDamage += special.damageBonus;
-            effRange += special.rangeBonus;
-            float fireMult = special.firePeriodMultiplier <= 0f ? 1f : special.firePeriodMultiplier;
-            effFirePeriod *= fireMult;
-            effProjectileCount += special.projectileCountBonus;
-            effSpread += special.projectileSpreadAngleBonus;
-            effPierce += special.pierceBonus;
-            effExplosionRadius += special.explosionRadiusBonus;
-            effSlowFactor += special.slowFactorBonus;
-            effSlowDuration += special.slowDurationBonus;
-            effBurnDps += special.burnDpsBonus;
-            effBurnDuration += special.burnDurationBonus;
-            effChainCount += special.chainCountBonus;
-            effChainRange += special.chainRangeBonus;
-            if (special.overrideIgnoresLineOfSight)
-            {
-                effIgnoresLos = special.ignoresLineOfSight;
-            }
-            if (special.overrideProjectileType)
-            {
-                effProjectileType = special.projectileType;
+                UpgradeTier tier = GetUpgradeTierInfo(p, t);
+                if (tier == null)
+                {
+                    continue;
+                }
+                effDamage += tier.damageBonus;
+                effRange += tier.rangeBonus;
+                float fireMult = tier.firePeriodMultiplier <= 0f ? 1f : tier.firePeriodMultiplier;
+                effFirePeriod *= fireMult;
+                effProjectileCount += tier.projectileCountBonus;
+                effSpread += tier.projectileSpreadAngleBonus;
+                effPierce += tier.pierceBonus;
+                effExplosionRadius += tier.explosionRadiusBonus;
+                effSlowFactor += tier.slowFactorBonus;
+                effSlowDuration += tier.slowDurationBonus;
+                effBurnDps += tier.burnDpsBonus;
+                effBurnDuration += tier.burnDurationBonus;
+                effChainCount += tier.chainCountBonus;
+                effChainRange += tier.chainRangeBonus;
+                if (tier.overrideIgnoresLineOfSight)
+                {
+                    effIgnoresLos = tier.ignoresLineOfSight;
+                }
+                if (tier.overrideProjectileType)
+                {
+                    effProjectileType = tier.projectileType;
+                }
             }
         }
 
@@ -874,7 +935,7 @@ public class TowerBase : MonoBehaviour
     // ------------------------------------------------------------------
     // Targeting
     // ------------------------------------------------------------------
-    private bool IsTargetValid(BTD8_Slime slime)
+    protected bool IsTargetValid(BTD8_Slime slime)
     {
         if (slime == null || !slime.IsAlive || !slime.gameObject.activeInHierarchy)
         {
@@ -912,13 +973,13 @@ public class TowerBase : MonoBehaviour
         return Vector3.Dot(toTarget.normalized, directionalAimDirection) >= threshold;
     }
 
-    private BTD8_Slime SelectTarget()
+    protected BTD8_Slime SelectTarget()
     {
         List<BTD8_Slime> candidates = GatherCandidates();
         return candidates.Count > 0 ? candidates[0] : null;
     }
 
-    private List<BTD8_Slime> GatherCandidates()
+    protected List<BTD8_Slime> GatherCandidates()
     {
         List<BTD8_Slime> candidates = new List<BTD8_Slime>();
         float rangeSqr = EffectiveRange * EffectiveRange;
@@ -1001,6 +1062,7 @@ public class TowerBase : MonoBehaviour
             case Targeting.Last:
                 return -slime.SplineProgress;
             case Targeting.Strong:
+                // Modify to use RBE
                 return slime.CurrentHealth * 1000f + slime.SplineProgress;
             case Targeting.Directional:
                 Vector3 toSlime = Vector3.ProjectOnPlane(slime.transform.position - transform.position, Vector3.up);
@@ -1021,7 +1083,7 @@ public class TowerBase : MonoBehaviour
         return pivot.forward;
     }
 
-    private static IEnumerable<BTD8_Slime> GetAllSlimes()
+    protected static IEnumerable<BTD8_Slime> GetAllSlimes()
     {
         EndlessSpawner spawner = EndlessSpawner.Instance;
         if (spawner != null)
@@ -1097,12 +1159,12 @@ public class TowerBase : MonoBehaviour
         return false;
     }
 
-    private Vector3 GetAimPoint(BTD8_Slime slime)
+    protected Vector3 GetAimPoint(BTD8_Slime slime)
     {
         return slime.transform.position + Vector3.up * targetAimHeight;
     }
 
-    private Vector3 GetMuzzlePosition()
+    protected Vector3 GetMuzzlePosition()
     {
         if (muzzle != null)
         {
@@ -1112,7 +1174,7 @@ public class TowerBase : MonoBehaviour
         return pivot.position + pivot.up * 2.2f + pivot.forward * 1.8f;
     }
 
-    private void RotateTowards(Vector3 aimPoint, float dt)
+    protected void RotateTowards(Vector3 aimPoint, float dt)
     {
         Transform pivot = turretPivot;
         if (pivot == null || turnSpeed <= 0f)
@@ -1132,84 +1194,9 @@ public class TowerBase : MonoBehaviour
     }
 
     // ------------------------------------------------------------------
-    // Firing (projectiles are treated as infinite speed / hitscan for now)
+    // Firing helpers (projectiles are treated as infinite speed / hitscan)
     // ------------------------------------------------------------------
-    private void StartAttack(BTD8_Slime primary)
-    {
-        if (primary == null)
-        {
-            return;
-        }
-
-        switch (firingPattern)
-        {
-            case FiringPattern.Pew:
-            {
-                int count = Mathf.Max(1, EffectiveProjectileCount);
-                FirePewShot(primary);
-                burstShotsRemaining = count - 1;
-                burstTimer = Mathf.Max(0f, burstInterval);
-                attackTimer = Mathf.Max(
-                    0.02f,
-                    EffectiveFirePeriod + Mathf.Max(0f, burstInterval) * (count - 1));
-                OnFired?.Invoke(this, primary);
-                break;
-            }
-            case FiringPattern.Shotgun:
-                FireShotgun(primary);
-                attackTimer = Mathf.Max(0.02f, EffectiveFirePeriod);
-                OnFired?.Invoke(this, primary);
-                break;
-            case FiringPattern.Ring:
-                FireRing(primary);
-                attackTimer = Mathf.Max(0.02f, EffectiveFirePeriod);
-                OnFired?.Invoke(this, primary);
-                break;
-            case FiringPattern.Single:
-            default:
-                FireSingle(primary);
-                attackTimer = Mathf.Max(0.02f, EffectiveFirePeriod);
-                OnFired?.Invoke(this, primary);
-                break;
-        }
-    }
-
-    private void UpdateBurst(float dt)
-    {
-        if (CurrentTarget == null || !IsTargetValid(CurrentTarget))
-        {
-            CurrentTarget = SelectTarget();
-            targetRefreshTimer = Mathf.Max(0.02f, targetRefreshInterval);
-        }
-        if (CurrentTarget == null)
-        {
-            burstShotsRemaining = 0;
-            attackTimer = 0f;
-            return;
-        }
-
-        RotateTowards(GetAimPoint(CurrentTarget), dt);
-        burstTimer -= dt;
-
-        while (burstShotsRemaining > 0 && burstTimer <= 0f)
-        {
-            if (CurrentTarget == null || !IsTargetValid(CurrentTarget))
-            {
-                CurrentTarget = SelectTarget();
-            }
-            if (CurrentTarget == null)
-            {
-                burstShotsRemaining = 0;
-                break;
-            }
-
-            FirePewShot(CurrentTarget);
-            burstShotsRemaining--;
-            burstTimer += Mathf.Max(0f, burstInterval);
-        }
-    }
-
-    private void GetAimDirection(BTD8_Slime primary, out Vector3 origin, out Vector3 direction)
+    protected void GetAimDirection(BTD8_Slime primary, out Vector3 origin, out Vector3 direction)
     {
         origin = GetMuzzlePosition();
         direction = GetAimPoint(primary) - origin;
@@ -1220,17 +1207,8 @@ public class TowerBase : MonoBehaviour
         direction.Normalize();
     }
 
-    private void FirePewShot(BTD8_Slime primary)
-    {
-        if (primary == null)
-        {
-            return;
-        }
-        GetAimDirection(primary, out Vector3 origin, out Vector3 direction);
-        FireProjectile(origin, direction, primary);
-    }
-
-    private void FireSingle(BTD8_Slime primary)
+    /// <summary>Single-target attack. With multiple shots it spreads extra shots over nearby targets.</summary>
+    protected void FireSingle(BTD8_Slime primary)
     {
         if (primary == null)
         {
@@ -1298,69 +1276,7 @@ public class TowerBase : MonoBehaviour
         }
     }
 
-    private void FireShotgun(BTD8_Slime primary)
-    {
-        if (primary == null)
-        {
-            return;
-        }
-
-        GetAimDirection(primary, out Vector3 origin, out Vector3 aimDir);
-
-        // Center projectile goes straight at the intended target.
-        FireProjectile(origin, aimDir, primary);
-
-        Vector3 flatAim = GetFlatDirection(aimDir, transform.forward).normalized;
-        float halfAngle = EffectiveSpreadAngle > 0f
-            ? Mathf.Max(1f, EffectiveSpreadAngle * 0.5f)
-            : 15f;
-        int count = Mathf.Max(1, EffectiveProjectileCount);
-        if (count <= 1)
-        {
-            return;
-        }
-
-        List<Vector3> samples = GetSplineSamples();
-        int remaining = count - 1;
-        int pairs = remaining / 2;
-        for (int pair = 1; pair <= pairs; pair++)
-        {
-            // Base Shotgun (3 pellets): 15 degrees left and 15 degrees right.
-            // Extra pellets continue outward in symmetric pairs when upgraded.
-            float angle = halfAngle * pair;
-            Vector3 rightDir = Quaternion.AngleAxis(angle, Vector3.up) * flatAim;
-            Vector3 leftDir = Quaternion.AngleAxis(-angle, Vector3.up) * flatAim;
-            FireSplineRay(origin, rightDir, samples);
-            FireSplineRay(origin, leftDir, samples);
-        }
-        if (remaining > 0 && remaining % 2 == 1)
-        {
-            // Odd extra pellet (e.g. 4 total) fires straight ahead along the aim.
-            FireSplineRay(origin, flatAim, samples);
-        }
-    }
-
-    private void FireRing(BTD8_Slime primary)
-    {
-        if (primary == null)
-        {
-            return;
-        }
-
-        GetAimDirection(primary, out Vector3 origin, out Vector3 aimDir);
-        Vector3 flatAim = GetFlatDirection(aimDir, transform.forward).normalized;
-        int count = Mathf.Max(1, EffectiveProjectileCount);
-        float step = 360f / count;
-        List<Vector3> samples = GetSplineSamples();
-
-        for (int i = 0; i < count; i++)
-        {
-            Vector3 rayDir = Quaternion.AngleAxis(step * i, Vector3.up) * flatAim;
-            FireSplineRay(origin, rayDir, samples);
-        }
-    }
-
-    private void FireSplineRay(Vector3 origin, Vector3 direction, List<Vector3> splineSamples)
+    protected void FireSplineRay(Vector3 origin, Vector3 direction, List<Vector3> splineSamples)
     {
         Vector3 flatDir = GetFlatDirection(direction, transform.forward);
         if (flatDir.sqrMagnitude < 0.0001f)
@@ -1401,7 +1317,7 @@ public class TowerBase : MonoBehaviour
         SpawnTracer(origin, endPoint);
     }
 
-    private List<Vector3> GetSplineSamples()
+    protected List<Vector3> GetSplineSamples()
     {
         SplineContainer spline = BTD8SplineUtility.FindUsableSpline();
         if (spline == null)
@@ -1420,7 +1336,7 @@ public class TowerBase : MonoBehaviour
         return cachedSplineSamples;
     }
 
-    private List<BTD8_Slime> GetSlimesNearPoint(Vector3 point, float radius)
+    protected List<BTD8_Slime> GetSlimesNearPoint(Vector3 point, float radius)
     {
         List<BTD8_Slime> result = new List<BTD8_Slime>();
         float radiusSqr = radius * radius;
@@ -1453,20 +1369,20 @@ public class TowerBase : MonoBehaviour
         return result;
     }
 
-    private void FireProjectile(Vector3 origin, Vector3 direction, BTD8_Slime primary)
+    protected void FireProjectile(Vector3 origin, Vector3 direction, BTD8_Slime primary)
     {
-        int dmg = EffectiveDamage;
-        if (dmg <= 0 || primary == null)
+        if (primary == null)
         {
             return;
         }
 
+        int dmg = EffectiveDamage;
         HashSet<BTD8_Slime> hitThisProjectile = new HashSet<BTD8_Slime>();
+        Vector3 endPoint = GetAimPoint(primary);
 
         if (EffectiveExplosionRadius > 0f)
         {
             Vector3 center = primary.transform.position;
-            SpawnTracer(origin, GetAimPoint(primary));
             List<BTD8_Slime> splash = GetSlimesInRadius(center, EffectiveExplosionRadius);
             for (int i = 0; i < splash.Count; i++)
             {
@@ -1476,20 +1392,23 @@ public class TowerBase : MonoBehaviour
             {
                 HitSlime(primary, dmg, hitThisProjectile);
             }
-            TryChain(primary, dmg, hitThisProjectile);
-            return;
+        }
+        else if (EffectivePierce <= 0)
+        {
+            HitSlime(primary, dmg, hitThisProjectile);
         }
 
         if (EffectivePierce > 0)
         {
+            // Pierce combines with splash so a Shrapnel-upgraded Sniper still
+            // hits targets along the shot line (Cannon has no pierce, so its
+            // splash-only behaviour is unchanged).
             List<BTD8_Slime> pierceTargets = GetPierceTargets(origin, direction, primary);
             int maxHits = 1 + EffectivePierce;
-            int hits = 0;
-            Vector3 endPoint = GetAimPoint(primary);
-
-            if (HitSlime(primary, dmg, hitThisProjectile))
+            int hits = hitThisProjectile.Contains(primary) ? 1 : 0;
+            if (hits == 0 && HitSlime(primary, dmg, hitThisProjectile))
             {
-                hits++;
+                hits = 1;
             }
 
             for (int i = 0; i < pierceTargets.Count && hits < maxHits; i++)
@@ -1505,18 +1424,13 @@ public class TowerBase : MonoBehaviour
                     endPoint = GetAimPoint(candidate);
                 }
             }
-
-            SpawnTracer(origin, endPoint);
-            TryChain(primary, dmg, hitThisProjectile);
-            return;
         }
 
-        HitSlime(primary, dmg, hitThisProjectile);
-        SpawnTracer(origin, GetAimPoint(primary));
+        SpawnTracer(origin, endPoint);
         TryChain(primary, dmg, hitThisProjectile);
     }
 
-    private bool HitSlime(BTD8_Slime slime, int dmg, HashSet<BTD8_Slime> alreadyHit)
+    protected bool HitSlime(BTD8_Slime slime, int dmg, HashSet<BTD8_Slime> alreadyHit)
     {
         if (slime == null || !slime.IsAlive || alreadyHit.Contains(slime))
         {
@@ -1528,12 +1442,16 @@ public class TowerBase : MonoBehaviour
         }
 
         alreadyHit.Add(slime);
+        // Status effects (such as Ice's slow) still apply on a 0-damage hit.
         ApplyStatusEffects(slime);
-        slime.TakeDamage(dmg);
+        if (dmg > 0)
+        {
+            slime.TakeDamage(dmg);
+        }
         return true;
     }
 
-    private void ApplyStatusEffects(BTD8_Slime slime)
+    protected void ApplyStatusEffects(BTD8_Slime slime)
     {
         if (slime == null || !slime.IsAlive)
         {
@@ -1604,7 +1522,7 @@ public class TowerBase : MonoBehaviour
         return result;
     }
 
-    private void TryChain(BTD8_Slime from, int baseDamage, HashSet<BTD8_Slime> alreadyHit)
+    protected void TryChain(BTD8_Slime from, int baseDamage, HashSet<BTD8_Slime> alreadyHit)
     {
         if (from == null || EffectiveChainCount <= 0)
         {
@@ -1654,7 +1572,7 @@ public class TowerBase : MonoBehaviour
         }
     }
 
-    private void SpawnTracer(Vector3 from, Vector3 to)
+    protected void SpawnTracer(Vector3 from, Vector3 to)
     {
         if (!showTracers)
         {

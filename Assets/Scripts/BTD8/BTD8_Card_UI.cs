@@ -336,7 +336,7 @@ public class BTD8_Card_UI : MonoBehaviour
         {
             int pathIndex = i;
             float x = 262f + i * 168f;
-            string pathName = BTD8_Card_Manager.GetPathName(i);
+            string pathName = "Path " + (i + 1);
 
             upgradeHeaders[i] = CreateText(
                 "PathHeader" + i, panelObject.transform, pathName, 15f, Color.white,
@@ -735,6 +735,10 @@ public class BTD8_Card_UI : MonoBehaviour
             int nextCost = tower.GetNextUpgradeCost(path);
             bool canPurchase = tower.CanPurchaseUpgrade(path, out string reason);
 
+            if (upgradeHeaders[path] != null)
+            {
+                upgradeHeaders[path].text = tower.GetUpgradePathName(path);
+            }
             if (upgradeTiers[path] != null)
             {
                 upgradeTiers[path].text = $"Tier {tier}/4";
@@ -794,7 +798,7 @@ public class BTD8_Card_UI : MonoBehaviour
             if (!tower.HasAbility)
             {
                 abilityButton.interactable = false;
-                abilityButtonLabel.text = "Ability: Special Tier IV";
+                abilityButtonLabel.text = "Ability: Tier IV";
                 abilityButtonLabel.color = new Color(0.75f, 0.75f, 0.8f, 1f);
             }
             else if (tower.AbilityActive)
@@ -840,81 +844,24 @@ public class BTD8_Card_UI : MonoBehaviour
 
     private static string GetPathValueText(TowerBase tower, int path, int tier, bool maxed)
     {
-        switch (path)
-        {
-            case TowerBase.DamagePath:
-            {
-                int next = (!maxed && tower.path1damages != null && tier < tower.path1damages.Length)
-                    ? tower.path1damages[tier] : -1;
-                return next > 0
-                    ? $"Dmg {tower.EffectiveDamage} -> {next}"
-                    : $"Dmg {tower.EffectiveDamage}\n(MAX)";
-            }
-            case TowerBase.RangePath:
-            {
-                float next = (!maxed && tower.path2ranges != null && tier < tower.path2ranges.Length)
-                    ? tower.path2ranges[tier] : -1f;
-                return next > 0f
-                    ? $"Range {tower.EffectiveRange:0.#} -> {next:0.#}"
-                    : $"Range {tower.EffectiveRange:0.#}\n(MAX)";
-            }
-            case TowerBase.FireRatePath:
-            {
-                float next = (!maxed && tower.path3firePeriods != null && tier < tower.path3firePeriods.Length)
-                    ? tower.path3firePeriods[tier] : -1f;
-                return next > 0f
-                    ? $"Rate {tower.EffectiveFirePeriod:0.00}s -> {next:0.00}s"
-                    : $"Rate {tower.EffectiveFirePeriod:0.00}s\n(MAX)";
-            }
-            case TowerBase.SpecialPath:
-            default:
-            {
-                if (maxed)
-                {
-                    return "Ability:\n" + tower.AbilityName;
-                }
-                SpecialUpgradeTier next = tower.GetSpecialUpgrade(tier);
-                return "Next: " + DescribeSpecial(next);
-            }
-        }
-    }
-
-    private static string DescribeSpecial(SpecialUpgradeTier s)
-    {
-        if (s == null)
+        UpgradePath upgradePath = tower.GetUpgradePath(path);
+        if (upgradePath == null)
         {
             return "-";
         }
-        List<string> parts = new List<string>();
-        if (s.damageBonus != 0) parts.Add("+" + s.damageBonus + " dmg");
-        if (s.rangeBonus != 0f) parts.Add("+" + s.rangeBonus.ToString("0.#") + " rng");
-        if (s.projectileCountBonus != 0) parts.Add("+" + s.projectileCountBonus + " shot");
-        if (s.projectileSpreadAngleBonus != 0f) parts.Add("+" + s.projectileSpreadAngleBonus.ToString("0.#") + " deg");
-        if (s.pierceBonus != 0) parts.Add("+" + s.pierceBonus + " pierce");
-        if (s.explosionRadiusBonus != 0f) parts.Add("+" + s.explosionRadiusBonus.ToString("0.#") + " splash");
-        if (s.slowFactorBonus != 0f) parts.Add("+slow");
-        if (s.slowDurationBonus != 0f) parts.Add("+" + s.slowDurationBonus.ToString("0.#") + "s slow");
-        if (s.burnDpsBonus != 0f) parts.Add("+" + s.burnDpsBonus.ToString("0.#") + " burn");
-        if (s.burnDurationBonus != 0f) parts.Add("+" + s.burnDurationBonus.ToString("0.#") + "s burn");
-        if (s.chainCountBonus != 0) parts.Add("+" + s.chainCountBonus + " chain");
-        if (s.chainRangeBonus != 0f) parts.Add("+" + s.chainRangeBonus.ToString("0.#") + " chain rng");
-        if (s.firePeriodMultiplier > 0f && Mathf.Abs(s.firePeriodMultiplier - 1f) > 0.001f)
+
+        if (maxed)
         {
-            parts.Add("x" + s.firePeriodMultiplier.ToString("0.##") + " fire");
+            UpgradeTier last = upgradePath.GetTier(TowerBase.MaxTier - 1);
+            return "MAX\n" + (last != null ? UpgradeTierText.Describe(last) : "Fully upgraded");
         }
-        if (s.overrideIgnoresLineOfSight)
+
+        UpgradeTier next = upgradePath.GetTier(tier);
+        if (next == null)
         {
-            parts.Add(s.ignoresLineOfSight ? "no LOS block" : "needs LOS");
+            return "Not configured";
         }
-        if (s.overrideProjectileType)
-        {
-            parts.Add("type -> " + s.projectileType);
-        }
-        if (s.grantsAbility)
-        {
-            parts.Add("Ability: " + (string.IsNullOrEmpty(s.abilityName) ? "Special" : s.abilityName));
-        }
-        return parts.Count > 0 ? string.Join(", ", parts) : "Upgrade";
+        return "Next: " + UpgradeTierText.Describe(next);
     }
 
     private void UpdateDynamicLabels()

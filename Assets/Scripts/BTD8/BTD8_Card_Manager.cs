@@ -332,11 +332,7 @@ public class BTD8_Card_Manager : MonoBehaviour
         }
 
         TowerDefinition definition = BTD8_TowerCatalog.Get(card);
-        TowerBase towerBase = placedTower.GetComponent<TowerBase>();
-        if (towerBase == null)
-        {
-            towerBase = placedTower.AddComponent<TowerBase>();
-        }
+        TowerBase towerBase = EnsureTowerComponent(placedTower, card);
         if (definition != null)
         {
             towerBase.ApplyDefinition(definition);
@@ -355,6 +351,35 @@ public class BTD8_Card_Manager : MonoBehaviour
 
         SetStatus("");
         NotifyStateChanged();
+    }
+
+    /// <summary>
+    /// Ensures a placed object has the per-tower component class matching its
+    /// card (all current visuals share the Basic prefab, so the component is
+    /// swapped to e.g. SniperTower/IceTower at placement time).
+    /// </summary>
+    private static TowerBase EnsureTowerComponent(GameObject placedTower, string card)
+    {
+        Type desiredType = BTD8_TowerCatalog.GetComponentType(card) ?? typeof(BasicTower);
+        TowerBase existing = placedTower.GetComponent<TowerBase>();
+        if (existing != null && existing.GetType() == desiredType)
+        {
+            return existing;
+        }
+
+        if (existing != null)
+        {
+            // Remove immediately so the old class cannot run for a frame or
+            // stay as the component returned by GetComponent<TowerBase>().
+            DestroyImmediate(existing);
+        }
+
+        TowerBase added = placedTower.AddComponent(desiredType) as TowerBase;
+        if (added == null)
+        {
+            added = placedTower.AddComponent<BasicTower>();
+        }
+        return added;
     }
 
     public bool CanPlaceSelected(out string reason)
@@ -446,7 +471,7 @@ public class BTD8_Card_Manager : MonoBehaviour
             NotifyStateChanged();
             return false;
         }
-        SetStatus(GetPathName(pathIndex) + " upgraded!");
+        SetStatus(SelectedTower.GetUpgradePathName(pathIndex) + " upgraded!");
         NotifyStateChanged();
         return true;
     }
@@ -537,18 +562,6 @@ public class BTD8_Card_Manager : MonoBehaviour
         NotifyStateChanged();
     }
 
-    public static string GetPathName(int pathIndex)
-    {
-        switch (pathIndex)
-        {
-            case TowerBase.DamagePath: return "Damage";
-            case TowerBase.RangePath: return "Range";
-            case TowerBase.FireRatePath: return "Fire Rate";
-            case TowerBase.SpecialPath: return "Special";
-            default: return "Upgrade";
-        }
-    }
-
     // ------------------------------------------------------------------
     // Tower info / prefab lookup
     // ------------------------------------------------------------------
@@ -582,11 +595,16 @@ public class BTD8_Card_Manager : MonoBehaviour
 
         if (towerPrefabs != null)
         {
+            string requestedKey = BTD8_TowerCatalog.NormalizeKey(towerName);
             for (int i = 0; i < towerPrefabs.Count; i++)
             {
                 TowerPrefabEntry entry = towerPrefabs[i];
-                if (entry != null && entry.prefab != null &&
-                    string.Equals(entry.towerName, towerName, StringComparison.OrdinalIgnoreCase))
+                if (entry == null || entry.prefab == null)
+                {
+                    continue;
+                }
+                string entryKey = BTD8_TowerCatalog.NormalizeKey(entry.towerName ?? "");
+                if (entryKey == requestedKey || IsAliasPair(entryKey, requestedKey))
                 {
                     prefab = entry.prefab;
                     return true;
@@ -611,6 +629,13 @@ public class BTD8_Card_Manager : MonoBehaviour
         }
         prefab = fallbackTowerPrefab;
         return prefab != null;
+    }
+
+    private static bool IsAliasPair(string a, string b)
+    {
+        // The GM prefab entry is named "Wizard" while the card/catalog uses
+        // "Magician"; both refer to the same wizard-model tower prefab.
+        return (a == "wizard" && b == "magician") || (a == "magician" && b == "wizard");
     }
 
     public void SetStatus(string message, float seconds = 2.5f)

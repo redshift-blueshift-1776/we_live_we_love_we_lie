@@ -2,13 +2,18 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Path 4 (special) upgrade tier data. Each tier is applied cumulatively on top of
-/// the previous path 4 tiers when computing a tower's effective stats.
+/// One purchasable tier on an upgrade path. Bonuses are cumulative across all
+/// purchased tiers on every path; firePeriodMultiplier multiplies the current
+/// period (lower is faster). A tier can optionally grant the tower's active
+/// ability, override its projectile type, or ignore line of sight.
 /// </summary>
 [Serializable]
-public class SpecialUpgradeTier
+public class UpgradeTier
 {
     public int cost = 100;
+
+    [Tooltip("Optional custom UI text. Leave empty to auto-generate from the bonuses below.")]
+    [TextArea] public string description = "";
 
     // Stat changes applied by this tier.
     public int damageBonus = 0;
@@ -33,20 +38,60 @@ public class SpecialUpgradeTier
     public TowerBase.ProjectileType projectileType = TowerBase.ProjectileType.Bullet;
 
     [Header("Ability")]
-    [Tooltip("Tier 4 of path 4 is expected to grant the tower's active ability.")]
+    [Tooltip("Unlocking this tier grants the tower's active ability.")]
     public bool grantsAbility = false;
     public string abilityName = "";
     [TextArea] public string abilityDescription = "";
 
-    public SpecialUpgradeTier Clone()
+    public UpgradeTier Clone()
     {
-        return (SpecialUpgradeTier)MemberwiseClone();
+        return (UpgradeTier)MemberwiseClone();
+    }
+}
+
+/// <summary>
+/// A named upgrade path with four tiers. Towers can define any four paths they
+/// want (for example Sniper uses a Pierce path instead of Range), so the UI and
+/// purchasing flow never need to hard-code what each path does.
+/// </summary>
+[Serializable]
+public class UpgradePath
+{
+    public string pathName = "Upgrade";
+    [TextArea] public string description = "";
+    public UpgradeTier[] tiers = new UpgradeTier[4];
+
+    public UpgradeTier GetTier(int tierIndex)
+    {
+        if (tiers == null || tierIndex < 0 || tierIndex >= tiers.Length)
+        {
+            return null;
+        }
+        return tiers[tierIndex];
+    }
+
+    public UpgradePath Clone()
+    {
+        UpgradePath copy = new UpgradePath
+        {
+            pathName = pathName,
+            description = description,
+            tiers = new UpgradeTier[4]
+        };
+        if (tiers != null)
+        {
+            for (int i = 0; i < copy.tiers.Length && i < tiers.Length; i++)
+            {
+                copy.tiers[i] = tiers[i] != null ? tiers[i].Clone() : null;
+            }
+        }
+        return copy;
     }
 }
 
 /// <summary>
 /// Inspector-friendly description of a tower type: base stats, tower-specific
-/// projectile parameters and placeholder upgrade values.
+/// projectile parameters and placeholder upgrade paths.
 /// </summary>
 [Serializable]
 public class TowerDefinition
@@ -89,12 +134,6 @@ public class TowerDefinition
     public float chainDamageMultiplier = 0.5f;
     public bool ignoresLineOfSight = false;
 
-    [Header("Upgrade Values (tiers 1-4)")]
-    public int[] path1Damages = new int[4];
-    public int[] path1Costs = new int[4];
-    public float[] path2Ranges = new float[4];
-    public int[] path2Costs = new int[4];
-    public float[] path3FirePeriods = new float[4];
-    public int[] path3Costs = new int[4];
-    public SpecialUpgradeTier[] path4Upgrades = new SpecialUpgradeTier[0];
+    [Header("Upgrade Paths (4 paths x 4 tiers)")]
+    public UpgradePath[] upgradePaths = new UpgradePath[4];
 }

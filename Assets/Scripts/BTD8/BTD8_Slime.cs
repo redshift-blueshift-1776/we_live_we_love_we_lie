@@ -26,17 +26,20 @@ public class BTD8_Slime : MonoBehaviour
     [Header("Health")]
     [SerializeField, Min(1)] private int maxHealth = 1;
     public int CurrentHealth { get; private set; }
+    public int rbe;
     public bool IsAlive => !isDying;
 
     [Header("Splitting")]
     [SerializeField] private GameObject slimeEnemyPrefab;
     [SerializeField] private float childSpawnSpread = 0.4f;
+    public int outstandingDamage = 0;
 
     [Header("Visuals")]
     [SerializeField] private GameObject slimeIndicator;
     [SerializeField] private Material defaultMaterial;
     [SerializeField] private Material zebraMaterial;
     [SerializeField] private Material rainbowMaterial;
+    [SerializeField] private GameObject frozenIndicator;
 
     [Header("Sound Effects")]
     [SerializeField] private GameObject audioSourcePrefab;
@@ -45,7 +48,7 @@ public class BTD8_Slime : MonoBehaviour
     public int slimelevel;
 
     public SlimeType Type => (SlimeType)Mathf.Clamp(
-        slimelevel, (int)SlimeType.Red, (int)SlimeType.Rainbow);
+        slimelevel, (int)SlimeType.Red, (int)SlimeType.Ceramic);
 
     public float MoveSpeed
     {
@@ -116,16 +119,17 @@ public class BTD8_Slime : MonoBehaviour
     public Dictionary<SlimeType, float> slimeSpeedMultipliers = new()
     {
         {SlimeType.Red, 1f},
-        {SlimeType.Blue, 1.1f},
-        {SlimeType.Green, 1.2f},
-        {SlimeType.Yellow, 1.5f},
-        {SlimeType.Pink, 2f},
+        {SlimeType.Blue, 1.2f},
+        {SlimeType.Green, 1.5f},
+        {SlimeType.Yellow, 2f},
+        {SlimeType.Pink, 2.5f},
         {SlimeType.Black, 1.3f},
         {SlimeType.White, 1.3f},
-        {SlimeType.Purple, 1.8f},
+        {SlimeType.Purple, 2f},
         {SlimeType.Lead, 1f},
         {SlimeType.Zebra, 1.2f},
-        {SlimeType.Rainbow, 1.5f},
+        {SlimeType.Rainbow, 2f},
+        {SlimeType.Ceramic, 1.3f},
     };
 
     public Dictionary<SlimeType, int> slimeMoneys = new()
@@ -141,16 +145,19 @@ public class BTD8_Slime : MonoBehaviour
         {SlimeType.Lead, 1},
         {SlimeType.Zebra, 2},
         {SlimeType.Rainbow, 3},
+        {SlimeType.Ceramic, 10},
     };
 
     public void SetSlimeLevel(int i)
     {
-        slimelevel = Mathf.Clamp(i, (int)SlimeType.Red, (int)SlimeType.Rainbow);
+        slimelevel = Mathf.Clamp(i, (int)SlimeType.Red, (int)SlimeType.Ceramic);
         if (started)
         {
             ApplyTypeVisuals();
             moveSpeed = baseMoveSpeed * GetTypeSpeedMultiplier();
         }
+        maxHealth = slimelevel == (int)SlimeType.Ceramic ? 10 : 1;
+        CurrentHealth = maxHealth;
     }
 
     private float GetTypeSpeedMultiplier()
@@ -181,6 +188,23 @@ public class BTD8_Slime : MonoBehaviour
         CurrentHealth = maxHealth;
     }
 
+    /// <summary>
+    /// Applies damage carried over from a parent slime. This is called after the
+    /// child is registered with the spawner (and its OnDeath/OnReachedEnd
+    /// handlers are attached) so an overflowing hit can never kill a child
+    /// before it is tracked, which would otherwise leave the wave stuck.
+    /// </summary>
+    public void ApplyOutstandingDamage()
+    {
+        if (isDying || outstandingDamage <= 0)
+        {
+            return;
+        }
+        int damage = outstandingDamage;
+        outstandingDamage = 0;
+        TakeDamage(damage);
+    }
+
     private void Start()
     {
         started = true;
@@ -208,6 +232,23 @@ public class BTD8_Slime : MonoBehaviour
         rootRestPosition = transform.position;
         ApplySplinePosition();
         moveSpeed = baseMoveSpeed * GetTypeSpeedMultiplier();
+
+        Dictionary<int,int> rbes = new Dictionary<int, int>()
+        {
+            {0, 1},
+            {1, 2},
+            {2, 3},
+            {3, 4},
+            {4, 5},
+            {5, 11},
+            {6, 11},
+            {7, 11},
+            {8, 23},
+            {9, 23},
+            {10, 47},
+            {11, 104},
+        };
+        rbe = rbes[(int)Type];
     }
 
     private void Update()
@@ -290,12 +331,20 @@ public class BTD8_Slime : MonoBehaviour
     {
         if (slowTimer > 0f)
         {
+            if (frozenIndicator != null)
+            {
+                frozenIndicator.SetActive(true);
+            }
             slowTimer -= dt;
             if (slowTimer <= 0f)
             {
                 slowTimer = 0f;
                 slowMultiplier = 1f;
             }
+        }
+        else if (frozenIndicator != null)
+        {
+            frozenIndicator.SetActive(false);
         }
 
         if (burnTimer > 0f && !isDying)
@@ -461,6 +510,7 @@ public class BTD8_Slime : MonoBehaviour
         CurrentHealth -= amount;
         if (CurrentHealth <= 0)
         {
+            outstandingDamage = 0 - CurrentHealth;
             Die();
         }
     }
@@ -501,37 +551,47 @@ public class BTD8_Slime : MonoBehaviour
             return;
         }
 
+        // Overflow damage carries into exactly one child, never all of them.
+        int overflow = Mathf.Max(0, outstandingDamage);
+        outstandingDamage = 0;
+
         if (slimelevel == (int)SlimeType.Black || slimelevel == (int)SlimeType.White || slimelevel == (int)SlimeType.Purple)
         {
             Vector3 offset = transform.right * Mathf.Max(0f, childSpawnSpread);
-            SpawnChild((int)SlimeType.Pink, offset);
-            SpawnChild((int)SlimeType.Pink, -offset);
+            SpawnChild((int)SlimeType.Pink, offset, overflow);
+            SpawnChild((int)SlimeType.Pink, -offset, 0);
         }
         else if (slimelevel == (int)SlimeType.Lead)
         {
             Vector3 offset = transform.right * Mathf.Max(0f, childSpawnSpread);
-            SpawnChild((int)SlimeType.Black, offset);
-            SpawnChild((int)SlimeType.Black, -offset);
+            SpawnChild((int)SlimeType.Black, offset, overflow);
+            SpawnChild((int)SlimeType.Black, -offset, 0);
         }
         else if (slimelevel == (int)SlimeType.Zebra)
         {
             Vector3 offset = transform.right * Mathf.Max(0f, childSpawnSpread);
-            SpawnChild((int)SlimeType.Black, offset);
-            SpawnChild((int)SlimeType.White, -offset);
+            SpawnChild((int)SlimeType.Black, offset, overflow);
+            SpawnChild((int)SlimeType.White, -offset, 0);
         }
         else if (slimelevel == (int)SlimeType.Rainbow)
         {
             Vector3 offset = transform.right * Mathf.Max(0f, childSpawnSpread);
-            SpawnChild((int)SlimeType.Zebra, offset);
-            SpawnChild((int)SlimeType.Zebra, -offset);
+            SpawnChild((int)SlimeType.Zebra, offset, overflow);
+            SpawnChild((int)SlimeType.Zebra, -offset, 0);
+        }
+        else if (slimelevel == (int)SlimeType.Ceramic)
+        {
+            Vector3 offset = transform.right * Mathf.Max(0f, childSpawnSpread);
+            SpawnChild((int)SlimeType.Rainbow, offset, overflow);
+            SpawnChild((int)SlimeType.Rainbow, -offset, 0);
         }
         else if (slimelevel > (int)SlimeType.Red)
         {
-            SpawnChild(slimelevel - 1, Vector3.zero);
+            SpawnChild(slimelevel - 1, Vector3.zero, overflow);
         }
     }
 
-    private void SpawnChild(int level, Vector3 offset)
+    private void SpawnChild(int level, Vector3 offset, int overflowDamage)
     {
         GameObject child = Instantiate(slimeEnemyPrefab, transform.position + offset, transform.rotation);
         child.name = $"BTD8 Slime ({level})";
@@ -541,12 +601,18 @@ public class BTD8_Slime : MonoBehaviour
         {
             childScript.SetSlimeLevel(level);
             childScript.SetSplineProgress(splineT, splineContainer);
+            childScript.outstandingDamage = Mathf.Max(0, overflowDamage);
         }
 
-        // Child slimes must be tracked or the wave ends while they are alive.
+        // Child slimes must be tracked before overflow damage is applied so
+        // their death handlers are attached if the hit kills them immediately.
         if (EndlessSpawner.Instance != null)
         {
             EndlessSpawner.Instance.RegisterEnemy(child);
+        }
+        else if (childScript != null)
+        {
+            childScript.ApplyOutstandingDamage();
         }
     }
 
@@ -575,10 +641,32 @@ public class BTD8_Slime : MonoBehaviour
 
     private void ApplyTypeVisuals()
     {
-        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        Renderer[] allRenderers = GetComponentsInChildren<Renderer>(true);
         rainbowVisualsActive = false;
         rainbowRenderers = null;
-        if (renderers == null || renderers.Length == 0)
+        if (allRenderers == null || allRenderers.Length == 0)
+        {
+            return;
+        }
+
+        // The frozen indicator keeps its own glass material; only the slime
+        // body/limb renderers should take the type color/material.
+        List<Renderer> renderers = new List<Renderer>(allRenderers.Length);
+        for (int i = 0; i < allRenderers.Length; i++)
+        {
+            Renderer r = allRenderers[i];
+            if (r == null)
+            {
+                continue;
+            }
+            if (frozenIndicator != null
+                && (r.gameObject == frozenIndicator || r.transform.IsChildOf(frozenIndicator.transform)))
+            {
+                continue;
+            }
+            renderers.Add(r);
+        }
+        if (renderers.Count == 0)
         {
             return;
         }
@@ -587,13 +675,9 @@ public class BTD8_Slime : MonoBehaviour
         bool useRainbowMaterial = Type == SlimeType.Rainbow && rainbowMaterial != null;
         Color typeColor = GetTypeColor(Type);
 
-        for (int i = 0; i < renderers.Length; i++)
+        for (int i = 0; i < renderers.Count; i++)
         {
             Renderer r = renderers[i];
-            if (r == null)
-            {
-                continue;
-            }
 
             if (useZebraMaterial)
             {
@@ -617,7 +701,7 @@ public class BTD8_Slime : MonoBehaviour
         if (Type == SlimeType.Rainbow && !useRainbowMaterial && defaultMaterial != null)
         {
             rainbowVisualsActive = true;
-            rainbowRenderers = renderers;
+            rainbowRenderers = renderers.ToArray();
         }
     }
 
@@ -640,6 +724,7 @@ public class BTD8_Slime : MonoBehaviour
             case SlimeType.Lead: return 23;
             case SlimeType.Zebra: return 23;
             case SlimeType.Rainbow: return 47;
+            case SlimeType.Ceramic: return 104;
             default: return 1;
         }
     }
@@ -670,6 +755,8 @@ public class BTD8_Slime : MonoBehaviour
                 return new Color32(235, 235, 235, 255);
             case SlimeType.Rainbow:
                 return new Color32(255, 80, 160, 255);
+            case SlimeType.Ceramic:
+                return new Color32(128, 64, 0, 255);
             default:
                 return Color.white;
         }
@@ -689,5 +776,5 @@ public enum SlimeType
     Lead,  // 8
     Zebra, // 9
     Rainbow,// 10
-    // Ceramic,   // 11
+    Ceramic,   // 11
 }
