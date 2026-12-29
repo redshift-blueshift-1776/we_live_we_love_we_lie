@@ -51,14 +51,14 @@ MonoBehaviour:
   endlessSpawner: {fileID: 0}
   health: 100
   maxHealth: 100
-  money: 150
+  money: 250
   round: 1
   difficulty: 0
   healthText: {fileID: 643075650297791278}
   moneyText: {fileID: 3306460466846343518}
   roundText: {fileID: 6810587620940482693}
   loseCanvas: {fileID: 5973825984450950591}
-  debug: 1
+  debug: 0
 --- !u!114 &1483920150000000102
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -93,6 +93,12 @@ MonoBehaviour:
     prefab: {fileID: 4359950391960370693, guid: a465abbabb69746479183dce146dbed5, type: 3}
   - towerName: Wizard
     prefab: {fileID: 2771953163693108177, guid: 80d7ed9c3cc554f95a0c5c94d42ccd03, type: 3}
+  - towerName: Ice
+    prefab: {fileID: 3837347955110333455, guid: 64edaefc436d042c984e31df6dd43abb, type: 3}
+  - towerName: Pew
+    prefab: {fileID: 2009911824882460754, guid: f2179c19d972841e3ab170922393b311, type: 3}
+  - towerName: Fire
+    prefab: {fileID: 5217901169869859724, guid: f52132c4fa9d7474297f8035a418d063, type: 3}
   fallbackTowerPrefab: {fileID: 4359950391960370693, guid: a465abbabb69746479183dce146dbed5, type: 3}
 --- !u!1 &3957904385280649022
 GameObject:

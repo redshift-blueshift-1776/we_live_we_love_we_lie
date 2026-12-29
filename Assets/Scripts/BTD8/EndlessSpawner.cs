@@ -492,25 +492,124 @@ public class EndlessSpawner : MonoBehaviour
             ReferenceWave(0, 5, 2, 5),
             ReferenceWave(0, 3, 1, 3, 2, 3),
             ReferenceWave(1, 30),
+            ReferenceWave(3, 3),
             ReferenceWave(0, 20, 1, 10, 2, 5),
             ReferenceWave(0, 10, 1, 10, 2, 10),
-            ReferenceWave(3, 3),
-            ReferenceWave(2, 10, 3, 2),
+            new WaveInfo(
+                new WaveGroup(0, 75, 0.6f, 0f),
+                new WaveGroup(3, 40, 0.01f, 3.9f),
+                new WaveGroup(3, 40, 0.01f, 20f),
+                new WaveGroup(3, 42, 0.01f, 36f)
+            ),
             ReferenceWave(2, 20),
             ReferenceWave(0, 16, 1, 8, 2, 4, 3, 2),
+            new WaveInfo(
+                new WaveGroup(1, 15, 0.6f, 0f),
+                new WaveGroup(4, 3, 1f, 3f)
+            ),
+            new WaveInfo(
+                new WaveGroup(2, 25, 0.6f, 0f),
+                new WaveGroup(4, 2, 1f, 9f)
+            ),
+            new WaveInfo(
+                new WaveGroup(0, 5, 1f, 0f),
+                new WaveGroup(1, 4, 1f, 1f),
+                new WaveGroup(2, 3, 1f, 2f),
+                new WaveGroup(3, 2, 1f, 3f),
+                new WaveGroup(4, 1, 1f, 4f)
+            ),
+            new WaveInfo(
+                new WaveGroup(0, 16, 1f, 0f),
+                new WaveGroup(1, 8, 1f, 1f),
+                new WaveGroup(2, 4, 1f, 2f),
+                new WaveGroup(3, 2, 1f, 3f),
+                new WaveGroup(4, 1, 1f, 4f)
+            ),
+            new WaveInfo(
+                new WaveGroup(5, 2, 1f, 0f)
+            ),
+            new WaveInfo(
+                new WaveGroup(0, 8, 1f, 0f),
+                new WaveGroup(1, 5, 1f, 1f),
+                new WaveGroup(2, 3, 1f, 2f),
+                new WaveGroup(3, 2, 1f, 3f),
+                new WaveGroup(4, 1, 1f, 4f),
+                new WaveGroup(5, 1, 1f, 5f)
+            ),
+            new WaveInfo(
+                new WaveGroup(0, 7, 1f, 0f),
+                new WaveGroup(1, 6, 1f, 1f),
+                new WaveGroup(2, 5, 1f, 2f),
+                new WaveGroup(3, 4, 1f, 3f),
+                new WaveGroup(4, 3, 1f, 4f),
+                new WaveGroup(5, 2, 1f, 5f),
+                new WaveGroup(6, 1, 1f, 6f)
+            ),
+            new WaveInfo(
+                new WaveGroup(6, 7, 1f, 0f)
+            ),
+            new WaveInfo(
+                new WaveGroup(1, 50, 0.01f, 0f)
+            ),
+            new WaveInfo(
+                new WaveGroup(7, 2, 1f, 0f)
+            ),
+            new WaveInfo(
+                new WaveGroup(0, 8, 1f, 0f),
+                new WaveGroup(1, 7, 1f, 1f),
+                new WaveGroup(2, 6, 1f, 2f),
+                new WaveGroup(3, 5, 1f, 3f),
+                new WaveGroup(4, 4, 1f, 4f),
+                new WaveGroup(5, 3, 1f, 5f),
+                new WaveGroup(6, 2, 1f, 6f),
+                new WaveGroup(7, 1, 1f, 7f)
+            ),
+            new WaveInfo(
+                new WaveGroup(1, 50, 0.01f, 0f),
+                new WaveGroup(7, 5, 0.01f, 1f)
+            ),
+            new WaveInfo(
+                new WaveGroup(0, 1, 1f, 0f),
+                new WaveGroup(1, 2, 1f, 1f),
+                new WaveGroup(2, 3, 1f, 2f),
+                new WaveGroup(3, 4, 1f, 3f),
+                new WaveGroup(4, 5, 1f, 4f),
+                new WaveGroup(5, 6, 1f, 5f),
+                new WaveGroup(6, 7, 1f, 6f),
+                new WaveGroup(7, 8, 1f, 7f)
+            ),
+            new WaveInfo(
+                new WaveGroup(8, 3, 2f, 0f)
+            ),
+            new WaveInfo(
+                new WaveGroup(1, 128, 0.01f, 0f),
+                new WaveGroup(2, 64, 0.1f, 1f),
+                new WaveGroup(3, 32, 1f, 2f),
+                new WaveGroup(4, 16, 1f, 3f),
+                new WaveGroup(5, 8, 1f, 4f),
+                new WaveGroup(6, 4, 1f, 5f),
+                new WaveGroup(7, 2, 1f, 6f),
+                new WaveGroup(8, 1, 1f, 7f)
+            ),
+            new WaveInfo(
+                new WaveGroup(8, 75, 0.6f, 0f),
+                new WaveGroup(4, 40, 0.01f, 3.9f),
+                new WaveGroup(4, 40, 0.01f, 20f),
+                new WaveGroup(4, 42, 0.01f, 36f)
+            ),
+            
         };
 
-        // Bridging waves 17-20 use the same generated RBE progression that
-        // previously followed the 17 hand-authored waves.
-        for (int round = 17; round <= 20; round++)
+        for (int i = 15; i < 25; i++)
         {
-            waves.Add(BuildWave(round));
+            waves.Add(BuildWave(i));
         }
 
-        // Wave index 21: "Round 63 but not" inspired by the BTD7 reference
-        // (75 zebras + 40/40/42 tight ceramic clusters, ~14,413 RBE).
-        waves.Add(new WaveInfo(
-            new WaveGroup(9, 75, 0.6f, 0f),
+        waves.Add(
+            // "Round 63 but not" inspired by the BTD7 reference
+            // (75 leads + 40/40/42 tight ceramic clusters).
+            new WaveInfo(
+            new WaveGroup(8, 75, 0.6f, 0f),
             new WaveGroup(11, 40, 0.01f, 3.9f),
             new WaveGroup(11, 40, 0.01f, 20f),
             new WaveGroup(11, 42, 0.01f, 36f)

@@ -32,10 +32,12 @@ public class PewTower : TowerBase
         if (special.tiers.Length > 0 && special.tiers[0] != null)
         {
             special.tiers[0].projectileCountBonus = Mathf.Max(special.tiers[0].projectileCountBonus, 1);
+            special.tiers[0].pierceBonus = 5;
         }
         if (special.tiers.Length > 2 && special.tiers[2] != null)
         {
             special.tiers[2].projectileCountBonus += 1;
+            special.tiers[0].pierceBonus = 10;
         }
 
         def.upgradePaths = new UpgradePath[]
