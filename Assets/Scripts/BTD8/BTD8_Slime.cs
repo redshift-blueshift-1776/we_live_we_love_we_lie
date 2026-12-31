@@ -55,7 +55,7 @@ public class BTD8_Slime : MonoBehaviour
         get => moveSpeed;
         set
         {
-            baseMoveSpeed = Mathf.Max(0f, value);
+            // baseMoveSpeed = Mathf.Max(0f, value);
             moveSpeed = baseMoveSpeed * GetTypeSpeedMultiplier();
         }
     }
@@ -92,7 +92,7 @@ public class BTD8_Slime : MonoBehaviour
     private float splineT;
     private float bouncePhase;
     private float speedMultiplier = 1f;
-    private float baseMoveSpeed = 30f;
+    public float baseMoveSpeed = 30f;
 
     private float slowTimer;
     private float slowMultiplier = 1f;
@@ -130,6 +130,7 @@ public class BTD8_Slime : MonoBehaviour
         {SlimeType.Zebra, 1.2f},
         {SlimeType.Rainbow, 2f},
         {SlimeType.Ceramic, 1.3f},
+        {SlimeType.MOAB, 1f},
     };
 
     public Dictionary<SlimeType, int> slimeMoneys = new()
@@ -146,6 +147,7 @@ public class BTD8_Slime : MonoBehaviour
         {SlimeType.Zebra, 2},
         {SlimeType.Rainbow, 3},
         {SlimeType.Ceramic, 10},
+        {SlimeType.MOAB, 1}
     };
 
     public void SetSlimeLevel(int i)
@@ -157,6 +159,10 @@ public class BTD8_Slime : MonoBehaviour
             moveSpeed = baseMoveSpeed * GetTypeSpeedMultiplier();
         }
         maxHealth = slimelevel == (int)SlimeType.Ceramic ? 10 : 1;
+        if (slimelevel == (int)SlimeType.MOAB)
+        {
+            maxHealth = 646 - 4 * 104;
+        }
         CurrentHealth = maxHealth;
     }
 
@@ -184,7 +190,7 @@ public class BTD8_Slime : MonoBehaviour
 
     private void Awake()
     {
-        baseMoveSpeed = moveSpeed;
+        // baseMoveSpeed = moveSpeed;
         CurrentHealth = maxHealth;
     }
 
@@ -247,6 +253,7 @@ public class BTD8_Slime : MonoBehaviour
             {9, 23},
             {10, 47},
             {11, 104},
+            {12, 646}
         };
         rbe = rbes[(int)Type];
     }
@@ -262,6 +269,13 @@ public class BTD8_Slime : MonoBehaviour
         if (dt <= 0f)
         {
             return;
+        }
+
+        if (CurrentSpeed > 3 * baseMoveSpeed)
+        {
+            moveSpeed = 3 * baseMoveSpeed;
+            Debug.Log("Speed error");
+
         }
 
         if (splineContainer != null && !reachedEnd)
@@ -585,6 +599,14 @@ public class BTD8_Slime : MonoBehaviour
             SpawnChild((int)SlimeType.Rainbow, offset, overflow);
             SpawnChild((int)SlimeType.Rainbow, -offset, 0);
         }
+        else if (slimelevel == (int)SlimeType.MOAB)
+        {
+            Vector3 offset = transform.right * Mathf.Max(0f, childSpawnSpread);
+            SpawnChild((int)SlimeType.Ceramic, offset, overflow);
+            SpawnChild((int)SlimeType.Ceramic, -offset, 0);
+            SpawnChild((int)SlimeType.Ceramic, offset * 2, overflow);
+            SpawnChild((int)SlimeType.Ceramic, -offset * 2, 0);
+        }
         else if (slimelevel > (int)SlimeType.Red)
         {
             SpawnChild(slimelevel - 1, Vector3.zero, overflow);
@@ -725,6 +747,7 @@ public class BTD8_Slime : MonoBehaviour
             case SlimeType.Zebra: return 23;
             case SlimeType.Rainbow: return 47;
             case SlimeType.Ceramic: return 104;
+            case SlimeType.MOAB: return 104;
             default: return 1;
         }
     }
@@ -757,6 +780,8 @@ public class BTD8_Slime : MonoBehaviour
                 return new Color32(255, 80, 160, 255);
             case SlimeType.Ceramic:
                 return new Color32(128, 64, 0, 255);
+            case SlimeType.MOAB:
+                return new Color32(128, 128, 255, 255);
             default:
                 return Color.white;
         }
@@ -777,4 +802,5 @@ public enum SlimeType
     Zebra, // 9
     Rainbow,// 10
     Ceramic,   // 11
+    MOAB, // 12
 }

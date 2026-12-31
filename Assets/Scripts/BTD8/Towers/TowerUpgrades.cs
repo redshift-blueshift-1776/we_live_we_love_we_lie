@@ -146,27 +146,28 @@ public static class TowerUpgradeFactory
 
         UpgradeTier t0 = new UpgradeTier
         {
-            cost = RoundCost(c * 1.5f),
+            cost = RoundCost(c * 1.2f),
             damageBonus = includeDamageBonus ? 1 : 0,
-            firePeriodMultiplier = 1f
+            firePeriodMultiplier = 1f,
+            pierceBonus = 1
         };
         UpgradeTier t1 = new UpgradeTier
         {
-            cost = RoundCost(c * 3f),
+            cost = RoundCost(c * 2f),
             projectileCountBonus = 1,
             projectileSpreadAngleBonus = def.projectileSpreadAngle > 0f ? 10f : 0f,
             firePeriodMultiplier = 1f
         };
         UpgradeTier t2 = new UpgradeTier
         {
-            cost = RoundCost(c * 6f),
+            cost = RoundCost(c * 5f),
             damageBonus = includeDamageBonus ? 1 : 0,
             rangeBonus = def.range >= 1000f ? 0f : 8f,
             firePeriodMultiplier = 0.85f
         };
         UpgradeTier t3 = new UpgradeTier
         {
-            cost = RoundCost(c * 15f),
+            cost = RoundCost(c * 10f),
             damageBonus = includeDamageBonus ? 2 : 0,
             firePeriodMultiplier = 0.8f,
             grantsAbility = true,

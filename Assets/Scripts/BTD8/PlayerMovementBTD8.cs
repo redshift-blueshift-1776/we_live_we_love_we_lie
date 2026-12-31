@@ -18,8 +18,8 @@ public class PlayerMovementBTD8 : MonoBehaviour
     private Vector3 playerVelocity = new(0,0,0);
     private bool groundedPlayer;
 
-    private float jumpHeight = 2.0f;
-    private float gravityValue = -16f;
+    [SerializeField] private float jumpHeight = 2.0f;
+    [SerializeField] private float gravityValue = -16f;
 
     private float jumpVelocity;
 
