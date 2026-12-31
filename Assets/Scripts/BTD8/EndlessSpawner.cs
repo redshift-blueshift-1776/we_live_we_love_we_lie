@@ -466,6 +466,7 @@ public class EndlessSpawner : MonoBehaviour
             {9, 23},
             {10, 47},
             {11, 104},
+            {12, 646}
         };
     }
 
@@ -479,38 +480,40 @@ public class EndlessSpawner : MonoBehaviour
 
         waves = new List<WaveInfo>
         {
-            // Original 17 waves, preserving their counts. Each entry becomes a
-            // timed group starting where the previous one ended (BTD7 order).
-            ReferenceWave(0, 5),
-            ReferenceWave(0, 10),
-            ReferenceWave(0, 15),
-            ReferenceWave(0, 5, 1, 1),
-            ReferenceWave(0, 5, 1, 3),
-            ReferenceWave(1, 10),
-            ReferenceWave(0, 10, 1, 5),
-            ReferenceWave(1, 5, 2, 1),
-            ReferenceWave(0, 5, 2, 5),
-            ReferenceWave(0, 3, 1, 3, 2, 3),
-            ReferenceWave(1, 30),
-            ReferenceWave(3, 3),
-            ReferenceWave(0, 20, 1, 10, 2, 5),
-            ReferenceWave(0, 10, 1, 10, 2, 10),
+            ReferenceWave(0, 5), // 1
+            ReferenceWave(0, 10), // 2
+            ReferenceWave(0, 15), // 3
+            ReferenceWave(0, 5, 1, 1), // 4
+            ReferenceWave(0, 5, 1, 3), // 5
+            ReferenceWave(1, 10), // 6
+            ReferenceWave(0, 10, 1, 5),  // 7
+            ReferenceWave(1, 5, 2, 1),  // 8
+            ReferenceWave(0, 5, 2, 5), // 9
+            ReferenceWave(0, 3, 1, 3, 2, 3), // 10
+            ReferenceWave(1, 30), // 11
+            ReferenceWave(3, 3), // 12
+
+            // Round 13
             new WaveInfo(
                 new WaveGroup(0, 75, 0.6f, 0f),
                 new WaveGroup(3, 40, 0.01f, 3.9f),
                 new WaveGroup(3, 40, 0.01f, 20f),
                 new WaveGroup(3, 42, 0.01f, 36f)
             ),
-            ReferenceWave(2, 20),
-            ReferenceWave(0, 16, 1, 8, 2, 4, 3, 2),
+
+            // Round 14
             new WaveInfo(
                 new WaveGroup(1, 15, 0.6f, 0f),
                 new WaveGroup(4, 3, 1f, 3f)
             ),
+
+            // Round 15
             new WaveInfo(
                 new WaveGroup(2, 25, 0.6f, 0f),
                 new WaveGroup(4, 2, 1f, 9f)
             ),
+
+            // Round 16
             new WaveInfo(
                 new WaveGroup(0, 5, 1f, 0f),
                 new WaveGroup(1, 4, 1f, 1f),
@@ -518,16 +521,13 @@ public class EndlessSpawner : MonoBehaviour
                 new WaveGroup(3, 2, 1f, 3f),
                 new WaveGroup(4, 1, 1f, 4f)
             ),
-            new WaveInfo(
-                new WaveGroup(0, 16, 1f, 0f),
-                new WaveGroup(1, 8, 1f, 1f),
-                new WaveGroup(2, 4, 1f, 2f),
-                new WaveGroup(3, 2, 1f, 3f),
-                new WaveGroup(4, 1, 1f, 4f)
-            ),
+
+            // Round 17
             new WaveInfo(
                 new WaveGroup(5, 2, 1f, 0f)
             ),
+
+            // Round 18
             new WaveInfo(
                 new WaveGroup(0, 8, 1f, 0f),
                 new WaveGroup(1, 5, 1f, 1f),
@@ -536,6 +536,8 @@ public class EndlessSpawner : MonoBehaviour
                 new WaveGroup(4, 1, 1f, 4f),
                 new WaveGroup(5, 1, 1f, 5f)
             ),
+
+            // Round 19
             new WaveInfo(
                 new WaveGroup(0, 7, 1f, 0f),
                 new WaveGroup(1, 6, 1f, 1f),
@@ -545,15 +547,24 @@ public class EndlessSpawner : MonoBehaviour
                 new WaveGroup(5, 2, 1f, 5f),
                 new WaveGroup(6, 1, 1f, 6f)
             ),
+
+            // Round 20
             new WaveInfo(
-                new WaveGroup(6, 7, 1f, 0f)
+                new WaveGroup(6, 34, 1f, 0f),
+                new WaveGroup(5, 33, 1f, 0.5f)
             ),
+
+            // Round 21
             new WaveInfo(
                 new WaveGroup(1, 50, 0.01f, 0f)
             ),
+
+            // Round 22
             new WaveInfo(
                 new WaveGroup(7, 2, 1f, 0f)
             ),
+
+            // Round 23
             new WaveInfo(
                 new WaveGroup(0, 8, 1f, 0f),
                 new WaveGroup(1, 7, 1f, 1f),
@@ -564,10 +575,8 @@ public class EndlessSpawner : MonoBehaviour
                 new WaveGroup(6, 2, 1f, 6f),
                 new WaveGroup(7, 1, 1f, 7f)
             ),
-            new WaveInfo(
-                new WaveGroup(1, 50, 0.01f, 0f),
-                new WaveGroup(7, 5, 0.01f, 1f)
-            ),
+
+            // Round 24
             new WaveInfo(
                 new WaveGroup(0, 1, 1f, 0f),
                 new WaveGroup(1, 2, 1f, 1f),
@@ -578,9 +587,13 @@ public class EndlessSpawner : MonoBehaviour
                 new WaveGroup(6, 7, 1f, 6f),
                 new WaveGroup(7, 8, 1f, 7f)
             ),
+
+            // Round 25
             new WaveInfo(
                 new WaveGroup(8, 3, 2f, 0f)
             ),
+
+            // Round 26
             new WaveInfo(
                 new WaveGroup(1, 128, 0.01f, 0f),
                 new WaveGroup(2, 64, 0.1f, 1f),
@@ -591,28 +604,152 @@ public class EndlessSpawner : MonoBehaviour
                 new WaveGroup(7, 2, 1f, 6f),
                 new WaveGroup(8, 1, 1f, 7f)
             ),
+
+            // Round 27
+            new WaveInfo(
+                new WaveGroup(3, 10, 0.5f, 0f),
+                new WaveGroup(9, 3, 2f, 1f)
+            ),
+
+            // Round 28
+            new WaveInfo(
+                new WaveGroup(1, 100, 0.25f, 0f),
+                new WaveGroup(9, 3, 2f, 1f),
+                new WaveGroup(8, 3, 2f, 2f)
+            ),
+
+            // Round 29
+            new WaveInfo(
+                new WaveGroup(1, 10, 0.5f, 0f),
+                new WaveGroup(8, 3, 1f, 1f),
+                new WaveGroup(9, 10, 1f, 2f)
+            ),
+
+            // Round 30
             new WaveInfo(
                 new WaveGroup(8, 75, 0.6f, 0f),
                 new WaveGroup(4, 40, 0.01f, 3.9f),
                 new WaveGroup(4, 40, 0.01f, 20f),
                 new WaveGroup(4, 42, 0.01f, 36f)
             ),
-            
+
+            // Round 31
+            new WaveInfo(
+                new WaveGroup(10, 3, 2f, 0f)
+            ),
+
+            // Round 32
+            new WaveInfo(
+                new WaveGroup(9, 128, 0.01f, 0f),
+                new WaveGroup(8, 64, 0.1f, 1f),
+                new WaveGroup(7, 32, 1f, 2f),
+                new WaveGroup(6, 16, 1f, 3f),
+                new WaveGroup(5, 8, 1f, 4f),
+                new WaveGroup(4, 4, 1f, 5f),
+                new WaveGroup(3, 2, 1f, 6f),
+                new WaveGroup(2, 1, 1f, 7f)
+            ),
+
+            // Round 33
+            new WaveInfo(
+                new WaveGroup(1, 30, 0.5f, 0f),
+                new WaveGroup(4, 30, 0.5f, 15f),
+                new WaveGroup(10, 5, 5f, 0f)
+            ),
+
+            // Round 34
+            new WaveInfo(
+                new WaveGroup(0, 22, 0.5f, 0f),
+                new WaveGroup(1, 20, 0.5f, 1f),
+                new WaveGroup(2, 18, 0.5f, 2f),
+                new WaveGroup(3, 16, 0.5f, 3f),
+                new WaveGroup(4, 14, 0.5f, 4f),
+                new WaveGroup(5, 12, 0.5f, 5f),
+                new WaveGroup(6, 10, 0.5f, 6f),
+                new WaveGroup(7, 8, 0.5f, 7f),
+                new WaveGroup(8, 6, 0.5f, 8f),
+                new WaveGroup(9, 4, 0.5f, 9f),
+                new WaveGroup(10, 2, 0.5f, 10f)
+            ),
+
+            // Round 35
+            new WaveInfo(
+                new WaveGroup(10, 30, 0.01f, 0f)
+            ),
+
+            // Round 36
+            new WaveInfo(
+                new WaveGroup(3, 10, 0.5f, 0f),
+                new WaveGroup(11, 1, 2f, 1f)
+            ),
+
+            // Round 37
+            new WaveInfo(
+                new WaveGroup(11, 2, 0.5f, 0f),
+                new WaveGroup(1, 100, 0.1f, 1f)
+            ),
+
+            // Round 38
+            new WaveInfo(
+                new WaveGroup(0, 22, 0.5f, 0f),
+                new WaveGroup(1, 20, 0.5f, 1f),
+                new WaveGroup(2, 18, 0.5f, 2f),
+                new WaveGroup(3, 16, 0.5f, 3f),
+                new WaveGroup(4, 14, 0.5f, 4f),
+                new WaveGroup(5, 12, 0.5f, 5f),
+                new WaveGroup(6, 10, 0.5f, 6f),
+                new WaveGroup(7, 8, 0.5f, 7f),
+                new WaveGroup(8, 6, 0.5f, 8f),
+                new WaveGroup(9, 4, 0.5f, 9f),
+                new WaveGroup(10, 2, 0.5f, 10f),
+                new WaveGroup(11, 2, 0.5f, 10f)
+            ),
+
+            // Round 39
+            new WaveInfo(
+                new WaveGroup(2, 128, 0.01f, 0f),
+                new WaveGroup(3, 64, 0.1f, 1f),
+                new WaveGroup(4, 32, 1f, 2f),
+                new WaveGroup(5, 16, 1f, 3f),
+                new WaveGroup(6, 8, 1f, 4f),
+                new WaveGroup(7, 4, 1f, 5f),
+                new WaveGroup(8, 2, 1f, 6f),
+                new WaveGroup(9, 1, 1f, 7f)
+            ),
+
+            // Round 40
+            new WaveInfo(
+                new WaveGroup(12, 1, 1f, 0f)
+            ),
+
+            // Round 41
+            new WaveInfo(
+                new WaveGroup(0, 100, 0.5f, 0f),
+                new WaveGroup(11, 1, 1f, 20f)
+            ),
+
+            // Round 42
+            new WaveInfo(
+                new WaveGroup(8, 75, 0.6f, 0f),
+                new WaveGroup(11, 40, 0.01f, 3.9f),
+                new WaveGroup(11, 40, 0.01f, 20f),
+                new WaveGroup(11, 42, 0.01f, 36f)
+            )
         };
 
-        for (int i = 15; i < 25; i++)
+        for (int i = 43; i < 63; i++)
         {
             waves.Add(BuildWave(i));
         }
 
         waves.Add(
-            // "Round 63 but not" inspired by the BTD7 reference
-            // (75 leads + 40/40/42 tight ceramic clusters).
+            // "Round 63 but not" but even harder
+            // (75 leads + 40/40/42 tight MOAB clusters).
             new WaveInfo(
             new WaveGroup(8, 75, 0.6f, 0f),
-            new WaveGroup(11, 40, 0.01f, 3.9f),
-            new WaveGroup(11, 40, 0.01f, 20f),
-            new WaveGroup(11, 42, 0.01f, 36f)
+            new WaveGroup(12, 40, 0.01f, 3.9f),
+            new WaveGroup(12, 40, 0.01f, 20f),
+            new WaveGroup(12, 42, 0.01f, 36f)
         ));
 
         wavesInitialized = true;
@@ -650,7 +787,7 @@ public class EndlessSpawner : MonoBehaviour
         }
 
         int rbe;
-        double rawRbe = 2.0 * Mathf.Pow(1.5f, round);
+        double rawRbe = 2.0 * Mathf.Pow(1.05f, round);
         if (rawRbe >= int.MaxValue)
         {
             rbe = int.MaxValue;

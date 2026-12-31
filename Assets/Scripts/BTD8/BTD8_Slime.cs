@@ -48,7 +48,7 @@ public class BTD8_Slime : MonoBehaviour
     public int slimelevel;
 
     public SlimeType Type => (SlimeType)Mathf.Clamp(
-        slimelevel, (int)SlimeType.Red, (int)SlimeType.Ceramic);
+        slimelevel, (int)SlimeType.Red, (int)SlimeType.MOAB);
 
     public float MoveSpeed
     {
@@ -152,7 +152,7 @@ public class BTD8_Slime : MonoBehaviour
 
     public void SetSlimeLevel(int i)
     {
-        slimelevel = Mathf.Clamp(i, (int)SlimeType.Red, (int)SlimeType.Ceramic);
+        slimelevel = Mathf.Clamp(i, (int)SlimeType.Red, (int)SlimeType.MOAB);
         if (started)
         {
             ApplyTypeVisuals();
@@ -720,6 +720,16 @@ public class BTD8_Slime : MonoBehaviour
             }
         }
 
+        if (Type == SlimeType.MOAB)
+        {
+            visualRoot.localScale = new Vector3(10, 10, 10);
+        }
+
+        if (Type == SlimeType.BFB)
+        {
+            visualRoot.localScale = new Vector3(15, 15, 15);
+        }
+
         if (Type == SlimeType.Rainbow && !useRainbowMaterial && defaultMaterial != null)
         {
             rainbowVisualsActive = true;
@@ -803,4 +813,5 @@ public enum SlimeType
     Rainbow,// 10
     Ceramic,   // 11
     MOAB, // 12
+    BFB, // 13
 }
