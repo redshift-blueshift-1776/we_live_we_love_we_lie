@@ -724,10 +724,13 @@ public class BTD8_Slime : MonoBehaviour
         {
             visualRoot.localScale = new Vector3(10, 10, 10);
         }
-
-        if (Type == SlimeType.BFB)
+        else if (Type == SlimeType.BFB)
         {
             visualRoot.localScale = new Vector3(15, 15, 15);
+        }
+        else
+        {
+            visualRoot.localScale = new Vector3(5, 5, 5);
         }
 
         if (Type == SlimeType.Rainbow && !useRainbowMaterial && defaultMaterial != null)
@@ -757,7 +760,7 @@ public class BTD8_Slime : MonoBehaviour
             case SlimeType.Zebra: return 23;
             case SlimeType.Rainbow: return 47;
             case SlimeType.Ceramic: return 104;
-            case SlimeType.MOAB: return 104;
+            case SlimeType.MOAB: return 646;
             default: return 1;
         }
     }

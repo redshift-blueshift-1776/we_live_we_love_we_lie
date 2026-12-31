@@ -11,7 +11,7 @@ public class MagicianTower : TowerBase
             displayName = "Magician",
             description = "Chains magic between slimes and ignores towers blocking shots.",
             cost = 250,
-            damage = 2,
+            damage = 3,
             firePeriod = 1.0f,
             range = 55f,
             physicalRadius = 5f,

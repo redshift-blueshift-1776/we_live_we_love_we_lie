@@ -276,7 +276,10 @@ public class EndlessSpawner : MonoBehaviour
             RemoveEnemy(enemy);
             if (gm != null)
             {
-                gm.IncreaseMoney(1);
+                if (slime.Type == (int)SlimeType.Red)
+                {
+                    gm.IncreaseMoney(1);
+                }
             }
         };
         slime.OnReachedEnd += leakedSlime =>
@@ -480,11 +483,11 @@ public class EndlessSpawner : MonoBehaviour
 
         waves = new List<WaveInfo>
         {
-            ReferenceWave(0, 5), // 1
-            ReferenceWave(0, 10), // 2
-            ReferenceWave(0, 15), // 3
-            ReferenceWave(0, 5, 1, 1), // 4
-            ReferenceWave(0, 5, 1, 3), // 5
+            ReferenceWave(0, 10), // 1
+            ReferenceWave(0, 20), // 2
+            ReferenceWave(0, 30), // 3
+            ReferenceWave(0, 15, 1, 1), // 4
+            ReferenceWave(0, 10, 1, 3), // 5
             ReferenceWave(1, 10), // 6
             ReferenceWave(0, 10, 1, 5),  // 7
             ReferenceWave(1, 5, 2, 1),  // 8
@@ -787,7 +790,7 @@ public class EndlessSpawner : MonoBehaviour
         }
 
         int rbe;
-        double rawRbe = 2.0 * Mathf.Pow(1.05f, round);
+        double rawRbe = 646.0 * Mathf.Pow(1.05f, round);
         if (rawRbe >= int.MaxValue)
         {
             rbe = int.MaxValue;

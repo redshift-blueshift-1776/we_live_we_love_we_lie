@@ -52,7 +52,7 @@ public static class TowerUpgradeFactory
     public static UpgradePath DamagePathWithTotals(string pathName, int baseDamage, int baseCost, int[] totals)
     {
         UpgradePath path = NewPath(pathName, "Increases damage dealt by each hit.");
-        int[] costs = Costs(baseCost, 1.0f, 2.0f, 4.5f, 12f);
+        int[] costs = Costs(baseCost, 1.0f, 1.5f, 3.0f, 8f);
         int previous = baseDamage;
         for (int i = 0; i < 4; i++)
         {
@@ -156,7 +156,8 @@ public static class TowerUpgradeFactory
             cost = RoundCost(c * 2f),
             projectileCountBonus = 1,
             projectileSpreadAngleBonus = def.projectileSpreadAngle > 0f ? 10f : 0f,
-            firePeriodMultiplier = 1f
+            firePeriodMultiplier = 1f,
+            pierceBonus = 1
         };
         UpgradeTier t2 = new UpgradeTier
         {
@@ -177,7 +178,7 @@ public static class TowerUpgradeFactory
 
         if (def.chainCount > 0)
         {
-            t2.chainCountBonus = 1;
+            t2.chainCountBonus = 5;
             t2.chainRangeBonus = 5f;
         }
         if (def.explosionRadius > 0f)
@@ -194,6 +195,15 @@ public static class TowerUpgradeFactory
         {
             t0.burnDpsBonus = 0.5f;
             t0.burnDurationBonus = 0.5f;
+        }
+        if (def.projectileCount > 7)
+        {
+            t0.pierceBonus = 4;
+            t1.pierceBonus = 5;
+            t1.projectileCountBonus = 4;
+            t2.projectileCountBonus = 4;
+            t2.pierceBonus = 5;
+            t3.pierceBonus = 1000;
         }
 
         path.tiers[0] = t0;
