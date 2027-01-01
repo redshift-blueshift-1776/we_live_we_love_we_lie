@@ -13,7 +13,7 @@ public class MagicianTower : TowerBase
             cost = 250,
             damage = 3,
             firePeriod = 1.0f,
-            range = 55f,
+            range = 75f,
             physicalRadius = 5f,
             projectileType = TowerBase.ProjectileType.Magic,
             defaultTargeting = TowerBase.Targeting.First,

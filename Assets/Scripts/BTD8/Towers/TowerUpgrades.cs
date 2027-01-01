@@ -75,7 +75,7 @@ public static class TowerUpgradeFactory
         UpgradePath path = NewPath(pathName, "Increases attack range.");
         int[] costs = Costs(baseCost, 0.6f, 1.2f, 2.5f, 6f);
         float r = Mathf.Max(0.1f, baseRange);
-        float[] totals = { r * 1.2f, r * 1.5f, r * 2f, r * 3f };
+        float[] totals = { r * 1.5f, r * 2f, r * 3f, r * 10f };
         float previous = r;
         for (int i = 0; i < 4; i++)
         {
@@ -146,14 +146,14 @@ public static class TowerUpgradeFactory
 
         UpgradeTier t0 = new UpgradeTier
         {
-            cost = RoundCost(c * 1.2f),
+            cost = RoundCost(c * 1.1f),
             damageBonus = includeDamageBonus ? 1 : 0,
             firePeriodMultiplier = 1f,
             pierceBonus = 1
         };
         UpgradeTier t1 = new UpgradeTier
         {
-            cost = RoundCost(c * 2f),
+            cost = RoundCost(c * 1.8f),
             projectileCountBonus = 1,
             projectileSpreadAngleBonus = def.projectileSpreadAngle > 0f ? 10f : 0f,
             firePeriodMultiplier = 1f,
@@ -161,14 +161,14 @@ public static class TowerUpgradeFactory
         };
         UpgradeTier t2 = new UpgradeTier
         {
-            cost = RoundCost(c * 5f),
+            cost = RoundCost(c * 3f),
             damageBonus = includeDamageBonus ? 1 : 0,
             rangeBonus = def.range >= 1000f ? 0f : 8f,
             firePeriodMultiplier = 0.85f
         };
         UpgradeTier t3 = new UpgradeTier
         {
-            cost = RoundCost(c * 10f),
+            cost = RoundCost(c * 8f),
             damageBonus = includeDamageBonus ? 2 : 0,
             firePeriodMultiplier = 0.8f,
             grantsAbility = true,
@@ -190,6 +190,9 @@ public static class TowerUpgradeFactory
         {
             t0.slowFactorBonus = 0.05f;
             t0.slowDurationBonus = 0.5f;
+            t1.slowDurationBonus = 0.5f;
+            t2.slowDurationBonus = 1f;
+            t3.slowDurationBonus = 60f;
         }
         if (def.burnDps > 0f)
         {
