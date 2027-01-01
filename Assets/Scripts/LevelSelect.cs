@@ -133,6 +133,10 @@ public class LevelSelect : MonoBehaviour
 
     void UpdateButtonsForPage(int pageIndex)
     {
+        if (pageIndex >= 8)
+        {
+            return;
+        }
         // Example logic: enable/disable based on unlock arrays
         Transform easyBtn = pages[pageIndex].transform.Find("EasyButton");
         Transform hardBtn = pages[pageIndex].transform.Find("HardButton");
